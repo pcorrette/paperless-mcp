@@ -12,7 +12,9 @@ import calendar
 import datetime as dt
 from dataclasses import dataclass
 
+from mcp import MCPError
 from mcp.server.mcpserver import MCPServer
+from mcp.types import INVALID_PARAMS
 
 from ..config import Settings
 from ..tools._paging import MAX_PAGE_LIMIT
@@ -107,7 +109,7 @@ def month_window(month: str | None, today: dt.date) -> MonthWindow:
         today: The current date, passed in so the default is testable.
 
     Raises:
-        ValueError: When *month* is not a ``YYYY-MM`` string naming a real month.
+        MCPError: When *month* is not a ``YYYY-MM`` string naming a real month.
     """
     if month is None or not month.strip():
         target = today.replace(day=1) - dt.timedelta(days=1)
@@ -115,7 +117,10 @@ def month_window(month: str | None, today: dt.date) -> MonthWindow:
         try:
             target = dt.datetime.strptime(month.strip(), "%Y-%m").date()
         except ValueError as exc:
-            raise ValueError(f"month must look like YYYY-MM (e.g. 2026-03), got {month!r}") from exc
+            # The SDK replaces the text of any other exception with a generic one.
+            raise MCPError(
+                INVALID_PARAMS, f"month must look like YYYY-MM (e.g. 2026-03), got {month!r}"
+            ) from exc
 
     start, end = _bounds(target)
     # Stepping back one day from the first of the month lands in the previous

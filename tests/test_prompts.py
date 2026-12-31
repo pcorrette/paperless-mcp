@@ -6,6 +6,7 @@ import datetime as dt
 from typing import Any
 
 import pytest
+from mcp import MCPError
 from mcp.types import GetPromptResult, TextContent
 
 from paperless_mcp.config import Settings
@@ -137,7 +138,7 @@ async def test_monthly_review_anchors_every_search_to_a_computed_window() -> Non
 
 
 async def test_monthly_review_rejects_a_month_it_cannot_parse() -> None:
-    with pytest.raises(ValueError, match="YYYY-MM"):
+    with pytest.raises(MCPError, match="YYYY-MM"):
         await render(make_settings(), "monthly_review", month="February")
 
 

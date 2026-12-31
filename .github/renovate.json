@@ -1,5 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "forkProcessing": "enabled",
+  "automerge": false,
   "schedule": [
     "before 6am"
   ],
@@ -10,8 +12,7 @@
     "no-stale"
   ],
   "lockFileMaintenance": {
-    "enabled": true,
-    "automerge": true
+    "enabled": true
   },
   "commitMessagePrefix": "⬆️",
   "packageRules": [
@@ -65,16 +66,6 @@
     },
     {
       "matchManagers": [
-        "pep621"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "automerge": true
-    },
-    {
-      "matchManagers": [
         "github-actions"
       ],
       "addLabels": [
@@ -83,16 +74,6 @@
         "skip-changelog"
       ],
       "rangeStrategy": "pin"
-    },
-    {
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "automerge": true
     },
     {
       "matchManagers": [
@@ -107,11 +88,10 @@
       "rangeStrategy": "pin"
     },
     {
-      "description": "pypaperless is pinned to an exact version on purpose: the MCP layer is built against one library surface, so a bump needs a look, not an automerge.",
+      "description": "pypaperless is pinned to an exact version on purpose: the MCP layer is built against one library surface, so a bump needs a close look.",
       "matchDepNames": [
         "pypaperless"
       ],
-      "automerge": false,
       "addLabels": [
         "dependencies",
         "python"
