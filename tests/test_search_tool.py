@@ -104,27 +104,39 @@ async def test_search_everywhere_caps_each_category_and_flags_it(make_paperless:
     assert len(result["tags"]) == 1
     assert result["limit"] == 2
     assert result["truncated"] is True
+    assert result["truncated_categories"] == ["documents"]
+
+
+async def test_a_full_category_is_reported_as_possibly_cut_off(make_paperless: Any) -> None:
+    """Paperless stops at 3 hits without saying so, so 3 may mean 3 or 300."""
+    hits = [document(pk) for pk in range(3)]
+    tags = [SimpleNamespace(id=pk, name="t") for pk in range(2)]
+    paperless = _with_search(make_paperless(), _result(documents=hits, tags=tags))
+    mcp = build_mcp(make_settings(), paperless)
+
+    result = await call_tool(mcp, "search_everywhere", query="doc")
+
+    assert len(result["documents"]) == 3
+    assert result["truncated_categories"] == ["documents"]
 
 
 async def test_search_everywhere_omits_db_only_unless_asked(make_paperless: Any) -> None:
     paperless = _with_search(make_paperless(), _result())
     mcp = build_mcp(make_settings(), paperless)
 
-    await call_tool(mcp, "search_everywhere", query="a")
-    assert paperless.search.get_calls[-1] == ("a", {"db_only": None})
+    await call_tool(mcp, "search_everywhere", query="abc")
+    assert paperless.search.get_calls[-1] == ("abc", {"db_only": None})
 
-    await call_tool(mcp, "search_everywhere", query="a", db_only=True)
-    assert paperless.search.get_calls[-1] == ("a", {"db_only": True})
+    await call_tool(mcp, "search_everywhere", query="abc", db_only=True)
+    assert paperless.search.get_calls[-1] == ("abc", {"db_only": True})
 
 
 @pytest.mark.parametrize(
     ("kwargs", "reason"),
     [
-        ({"query": "   "}, "empty"),
-        ({"query": "a", "limit": 0}, "at least 1"),
-        # The ceiling is uniform across the surface: a model that learned it from
-        # a list tool must not find this one quietly exempt.
-        ({"query": "a", "limit": 101}, "at most 100"),
+        ({"query": " ab "}, "at least 3 characters"),
+        ({"query": "abc", "limit": 0}, "between 1 and 3"),
+        ({"query": "abc", "limit": 4}, "between 1 and 3"),
     ],
 )
 async def test_search_everywhere_rejects_bad_input(

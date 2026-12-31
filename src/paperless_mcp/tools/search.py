@@ -39,11 +39,18 @@ _CATEGORIES: Final[tuple[tuple[str, Callable[[Any, NameMap], dict[str, Any]]], .
 )
 
 
+#: Paperless returns at most this many hits per category and does not say so.
+_SERVER_LIMIT: Final = 3
+
+#: Paperless refuses shorter queries.
+_MIN_QUERY_CHARS: Final = 3
+
+
 async def search_everywhere(
     ctx: ToolContext,
     query: str,
     db_only: bool = False,
-    limit: int = 10,
+    limit: int = _SERVER_LIMIT,
 ) -> dict[str, Any]:
     """Search documents and master data at once, to turn a name into an ID.
 
@@ -57,20 +64,21 @@ async def search_everywhere(
     search string and cannot filter, sort or page. Once the IDs are known,
     ``search_documents`` is the one that does all three.
 
-    ``query`` is plain text; Whoosh field syntax such as
-    ``correspondent:telekom`` applies to the document hits. ``db_only``
-    skips the full-text index and matches stored field values only, which
-    is faster and finds titles rather than scan contents.
+    ``query`` is plain text of at least 3 characters, without field syntax
+    such as ``correspondent:telekom``. ``db_only`` skips the full-text index
+    and matches stored field values only, which is faster and finds titles
+    rather than scan contents.
 
-    ``limit`` caps each category separately, not the total, and may not
-    exceed 100. Every category key is always present, empty when nothing
-    matched, and ``truncated`` says whether any of them hit the cap.
+    Paperless returns at most 3 hits per category, so ``limit`` goes from 1 to
+    3 and ``total`` counts only what came back. Never report these hits as all
+    there are: ``truncated_categories`` names the categories that may have
+    more. Get the rest from ``search_documents`` or the ``list_*`` tools. Every
+    category key is always present, empty when nothing matched.
     """
-    if not query.strip():
-        raise ToolInputError("query must not be empty")
-    if limit < 1:
-        raise ToolInputError(f"limit must be at least 1, got {limit}")
-    check_limit(limit)
+    if len(query.strip()) < _MIN_QUERY_CHARS:
+        raise ToolInputError(f"query must have at least {_MIN_QUERY_CHARS} characters")
+    if not 1 <= limit <= _SERVER_LIMIT:
+        raise ToolInputError(f"limit must be between 1 and {_SERVER_LIMIT}, got {limit}")
 
     paperless = await get_client(ctx)
     # Before the search, not after: the same call primes the custom-field
@@ -81,12 +89,15 @@ async def search_everywhere(
     result = await paperless.search(query, db_only=True if db_only else None)
 
     payload: dict[str, Any] = {"query": query, "total": result.total, "limit": limit}
-    truncated = False
+    truncated: list[str] = []
     for key, formatter in _CATEGORIES:
         items = list(getattr(result, key, None) or [])
-        truncated = truncated or len(items) > limit
+        # A full category looks the same as a cut-off one, so it counts as cut off.
+        if len(items) > limit or len(items) >= _SERVER_LIMIT:
+            truncated.append(key)
         payload[key] = [formatter(item, names) for item in items[:limit]]
-    payload["truncated"] = truncated
+    payload["truncated"] = bool(truncated)
+    payload["truncated_categories"] = truncated
     return payload
 
 
