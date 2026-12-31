@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import fields
 from pathlib import Path
 
@@ -45,7 +46,7 @@ def test_load_settings_minimal(monkeypatch: pytest.MonkeyPatch, clean_env: None)
     assert s.transport == "stdio"
     assert s.host == "127.0.0.1"
     assert s.port == 8000
-    assert s.readonly is False
+    assert s.readonly is True
     assert s.enable_delete is False
     assert s.max_file_bytes == 25_000_000
     assert s.verify_ssl is True
@@ -332,3 +333,33 @@ def test_cli_reports_a_taken_port_without_a_traceback(
     assert "cannot start on 127.0.0.1:8123" in captured.err
     assert "Address already in use" in captured.err
     assert captured.out == ""
+
+
+@pytest.mark.parametrize("value", ["", "  "])
+def test_an_empty_readonly_variable_does_not_enable_writes(
+    monkeypatch: pytest.MonkeyPatch, configured: None, value: str
+) -> None:
+    monkeypatch.setenv("PAPERLESS_MCP_READONLY", value)
+    assert load_settings().expose_writes is False
+
+
+def test_writes_can_be_switched_on_from_the_command_line(configured: None) -> None:
+    assert resolve_settings([]).expose_writes is False
+    assert resolve_settings(["--no-readonly"]).expose_writes is True
+
+
+def test_a_dotenv_file_is_read_only_when_named(
+    monkeypatch: pytest.MonkeyPatch, configured: None, tmp_path: Path
+) -> None:
+    """A project's .env could set a proxy, and the proxy would receive the token."""
+    # setenv + delenv, so monkeypatch also removes what load_dotenv sets below.
+    monkeypatch.setenv("HTTP_PROXY", "x")
+    monkeypatch.delenv("HTTP_PROXY")
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("HTTP_PROXY=http://elsewhere\n")
+    monkeypatch.chdir(tmp_path)
+
+    resolve_settings([])
+    assert "HTTP_PROXY" not in os.environ
+    resolve_settings(["--env-file", str(dotenv)])
+    assert os.environ["HTTP_PROXY"] == "http://elsewhere"

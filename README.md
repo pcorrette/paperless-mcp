@@ -20,9 +20,8 @@ can serve a whole network.
 >
 > Nothing here has been proven against your instance, and the caller is an LLM
 > deciding on its own which tools to invoke. If the documents matter to you:
-> have backups, start with
-> [`PAPERLESS_MCP_READONLY=true`](#configuration), and leave the delete tools
-> switched off (that is the default) until you trust the setup.
+> have backups, and leave the [write and delete tools](#configuration) switched
+> off (that is the default) until you trust the setup.
 
 ## By an LLM, for LLMs
 
@@ -51,9 +50,9 @@ the caller, not a human clicking through a UI:
   `http` (Streamable HTTP at `/mcp`, for network use).
 - **Bearer-token auth** on the HTTP endpoint, plus an unauthenticated
   `/healthz` for container probes.
-- **Tunable surface**: writes can be disabled (`PAPERLESS_MCP_READONLY=true`)
+- **Tunable surface**: read-only by default, writes need `PAPERLESS_MCP_READONLY=false`
   and deletes require explicit opt-in (`PAPERLESS_MCP_ENABLE_DELETE=true`).
-  54 tools by default, 64 with deletes enabled.
+  30 tools by default, 54 with writes, 64 with deletes as well.
 - **Workflow prompts**: three slash commands — `triage_inbox`,
   `monthly_review`, `find_duplicates` — that chain the tools into the jobs an
   archive actually needs, with the Paperless-specific judgement calls written
@@ -192,7 +191,7 @@ at startup).
       "env": {
         "PAPERLESS_URL": "https://paperless.example.com",
         "PAPERLESS_TOKEN": "your-paperless-api-token",
-        "PAPERLESS_MCP_READONLY": "false",
+        "PAPERLESS_MCP_READONLY": "true",
         "PAPERLESS_MCP_ENABLE_DELETE": "false"
       }
     }
@@ -205,9 +204,8 @@ at startup).
 `command -v` reported above.
 
 The last two `env` entries are the safety switches, spelled out here so they are
-easy to find: `PAPERLESS_MCP_READONLY=true` hides every write and delete tool,
-`PAPERLESS_MCP_ENABLE_DELETE=true` adds the delete tools on top of the default
-read+write set. See [Configuration](#configuration) for the rest.
+easy to find: `PAPERLESS_MCP_READONLY=false` adds the write tools, and
+`PAPERLESS_MCP_ENABLE_DELETE=true` then also adds the delete tools. See [Configuration](#configuration) for the rest.
 
 Config file locations:
 
@@ -249,7 +247,7 @@ the clone a permanent home and point the client at it; both paths absolute:
       "env": {
         "PAPERLESS_URL": "https://paperless.example.com",
         "PAPERLESS_TOKEN": "your-paperless-api-token",
-        "PAPERLESS_MCP_READONLY": "false",
+        "PAPERLESS_MCP_READONLY": "true",
         "PAPERLESS_MCP_ENABLE_DELETE": "false"
       }
     }
@@ -288,8 +286,8 @@ lockfile, then restart the client.
 ## Configuration
 
 Every setting has an environment variable and a command-line flag; the flag
-wins. A `.env` file in the working directory is loaded automatically (override
-with `--env-file`) and never overwrites variables the MCP client already set.
+wins. A dotenv file is read only when you name it with `--env-file`, and
+it never overwrites variables the MCP client already set.
 
 | Variable | Flag | Default | Purpose |
 |---|---|---|---|
@@ -299,7 +297,7 @@ with `--env-file`) and never overwrites variables the MCP client already set.
 | `PAPERLESS_MCP_HOST` | `--host` | `127.0.0.1` | Bind address (http only) |
 | `PAPERLESS_MCP_PORT` | `--port` | `8000` | Bind port (http only) |
 | `PAPERLESS_MCP_AUTH_TOKEN` | `--auth-token` | _empty_ | Bearer token required on `/mcp` |
-| `PAPERLESS_MCP_READONLY` | `--readonly` | `false` | If true: hide every write/delete tool |
+| `PAPERLESS_MCP_READONLY` | `--readonly` / `--no-readonly` | `true` | If true: hide every write/delete tool |
 | `PAPERLESS_MCP_ENABLE_DELETE` | `--enable-delete` | `false` | If true: expose delete tools |
 | `PAPERLESS_MCP_MAX_FILE_BYTES` | `--max-file-bytes` | `25000000` | Cap for file/thumbnail payloads |
 | `PAPERLESS_MCP_VERIFY_SSL` | `--no-verify-ssl` | `true` | TLS certificate verification |
@@ -317,8 +315,8 @@ discovering them by hitting one.
 | Mode | Read tools | Write tools | Delete tools |
 |---|---|---|---|
 | `READONLY=true` | ✅ | ❌ | ❌ |
-| Default | ✅ | ✅ | ❌ |
-| `ENABLE_DELETE=true` | ✅ | ✅ | ✅ |
+| `READONLY=false` | ✅ | ✅ | ❌ |
+| `READONLY=false` and `ENABLE_DELETE=true` | ✅ | ✅ | ✅ |
 
 `READONLY=true` always wins, even if `ENABLE_DELETE=true`.
 
@@ -336,7 +334,7 @@ discovering them by hitting one.
 `get_document_suggestions`,
 `get_document_ai_suggestions`.
 
-**Write** (default-on, suppressed by `READONLY`): `upload_document`,
+**Write** (requires `READONLY=false`): `upload_document`,
 `update_document`, `add_document_note`, `bulk_edit_documents`,
 `bulk_reprocess_documents`, `bulk_merge_documents`, `bulk_rotate_documents`,
 `split_document`, `delete_document_pages`,
