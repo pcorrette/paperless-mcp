@@ -47,7 +47,7 @@ class BearerAuthMiddleware:
         if scope["type"] != "http" or self._authorized(scope):
             await self._app(scope, receive, send)
             return
-        log.warning("Rejected a request to %s: missing or wrong bearer token", scope["path"])
+        log.warning("Rejected a request to %r: missing or wrong bearer token", scope["path"])
         response = JSONResponse(
             {"error": "unauthorized", "detail": "Missing or invalid bearer token."},
             status_code=401,
