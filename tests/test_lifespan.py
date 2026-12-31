@@ -15,9 +15,11 @@ from __future__ import annotations
 import inspect
 from collections.abc import Iterator
 from dataclasses import replace
+from functools import partial
 from typing import Any, ClassVar
 from unittest.mock import patch
 
+import httpx
 import pytest
 from pypaperless import PaperlessClient
 from pypaperless.exceptions import PaperlessConnectionError
@@ -230,3 +232,46 @@ def test_bearer_auth_guards_the_mcp_endpoint(fake_client_class: Any) -> None:
 
 def _secured(settings: Settings, token: str) -> Settings:
     return replace(settings, auth_token=token, transport=Transport.HTTP)
+
+
+@pytest.mark.parametrize(
+    ("elsewhere", "redirect"),
+    [
+        ("http://paperless.example", False),
+        ("https://other.example", False),
+        ("http://paperless.example", True),
+    ],
+)
+async def test_the_token_never_leaves_the_configured_origin(elsewhere: str, redirect: bool) -> None:
+    """``next`` links and redirects are followed only to PAPERLESS_URL's own origin."""
+    reached: list[str] = []
+
+    def paperless(request: httpx.Request) -> httpx.Response:
+        reached.append(f"{request.url.scheme}://{request.url.host}")
+        if request.url.path != "/api/tags/" or request.url.params.get("page") == "2":
+            empty: dict[str, Any] = {
+                "count": 0,
+                "next": None,
+                "previous": None,
+                "results": [],
+                "all": [],
+            }
+            return httpx.Response(200, json=empty, headers={"x-api-version": "10"})
+        link = f"{elsewhere}/api/tags/?page=2"
+        if redirect:
+            return httpx.Response(302, headers={"location": link})
+        tag = {"id": 1, "name": "a", "slug": "a"}
+        return httpx.Response(
+            200, json={"count": 2, "next": link, "previous": None, "results": [tag], "all": [1, 2]}
+        )
+
+    settings = replace(make_settings(), paperless_url="https://paperless.example")
+    with patch(
+        "paperless_mcp.client.httpx.AsyncClient",
+        partial(httpx.AsyncClient, transport=httpx.MockTransport(paperless)),
+    ):
+        async with PaperlessConnection(settings) as connection:
+            client = await connection.client()
+            with pytest.raises(PaperlessConnectionError, match=f"Refused to contact {elsewhere}"):
+                [tag async for tag in client.tags]
+    assert set(reached) == {"https://paperless.example"}

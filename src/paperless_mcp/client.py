@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any, Self, TypedDict
 
 import httpx
 from mcp.server.mcpserver import Context
 from pypaperless import PaperlessClient
-from pypaperless.exceptions import PaperlessError
+from pypaperless.exceptions import PaperlessConnectionError, PaperlessError
 
 from .config import Settings
 from .names import NameCache, NameMap
@@ -46,6 +47,25 @@ class LifespanContext(TypedDict):
 #: assignment it is evaluated at import despite ``from __future__ import
 #: annotations``, which is why ``Settings`` is imported at runtime above.
 ToolContext = Context[LifespanContext, Any]
+
+
+def _stay_on(home: httpx.URL) -> Callable[[httpx.Request], Awaitable[None]]:
+    """Build the request hook that keeps the token on the configured origin.
+
+    pypaperless follows the absolute ``next`` link of a page and attaches the
+    token, whatever host or scheme Paperless put there.
+    """
+
+    async def refuse_other_origins(request: httpx.Request) -> None:
+        url = request.url
+        if (url.scheme, url.host, url.port) != (home.scheme, home.host, home.port):
+            raise PaperlessConnectionError(
+                f"Refused to contact {url.scheme}://{url.netloc.decode()}: Paperless pointed "
+                f"there, but PAPERLESS_URL is {home}. Behind a reverse proxy, set "
+                "PAPERLESS_PROXY_SSL_HEADER in Paperless."
+            )
+
+    return refuse_other_origins
 
 
 class PaperlessConnection:
@@ -93,6 +113,7 @@ class PaperlessConnection:
             self._settings.paperless_token,
             client=self._http,
         )
+        self._http.event_hooks = {"request": [_stay_on(httpx.URL(self._client.base_url))]}
         try:
             await self._client.initialize()
         except PaperlessError as exc:

@@ -66,9 +66,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--readonly",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
         default=None,
-        help="Hide every write and delete tool.",
+        help="Hide every write and delete tool (on by default).",
     )
     parser.add_argument(
         "--enable-delete",
@@ -101,8 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--env-file",
-        default=".env",
-        help="Path to a dotenv file to load before reading the environment.",
+        help="Path to a dotenv file to load before reading the environment. None by default.",
     )
     return parser
 
@@ -110,8 +109,11 @@ def build_parser() -> argparse.ArgumentParser:
 def resolve_settings(argv: list[str] | None = None) -> Settings:
     """Parse *argv*, load the dotenv file, and resolve the effective settings."""
     args = build_parser().parse_args(argv)
-    # Never override a variable the MCP client passed in explicitly.
-    load_dotenv(args.env_file, override=False)
+    # Only a file named on purpose. An MCP client may start the server in any project
+    # folder, and a proxy setting in that project's .env would receive the token.
+    if args.env_file:
+        # Never override a variable the MCP client passed in explicitly.
+        load_dotenv(args.env_file, override=False)
     # vars() hands back the Namespace's own __dict__, so the overrides are built
     # as a copy rather than by popping env_file out of the parsed arguments.
     return load_settings({key: value for key, value in vars(args).items() if key != "env_file"})

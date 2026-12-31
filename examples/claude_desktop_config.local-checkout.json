@@ -3,7 +3,7 @@
   "//": "Copy the paperless entry into your claude_desktop_config.json. Locations: macOS ~/Library/Application Support/Claude/claude_desktop_config.json, Windows %APPDATA%\\Claude\\claude_desktop_config.json, Linux ~/.config/Claude/claude_desktop_config.json. Quit Claude Desktop completely and reopen it afterwards.",
   "//command": "Absolute path to the uv binary — Claude Desktop does not inherit your shell PATH, so a bare 'uv' usually fails to resolve. Find it with `which uv` (macOS/Linux) or `where uv` (Windows).",
   "//directory": "Absolute path to your clone of paperless-mcp (the directory containing pyproject.toml). Run `uv sync` in it once, then `uv run` launches the server from that project's environment.",
-  "//switches": "PAPERLESS_MCP_READONLY=true hides every write and delete tool; PAPERLESS_MCP_ENABLE_DELETE=true adds the delete tools on top of the default read+write set. READONLY always wins.",
+  "//switches": "Only read tools by default. PAPERLESS_MCP_READONLY=false adds the write tools; PAPERLESS_MCP_ENABLE_DELETE=true then also adds the delete tools. READONLY always wins.",
   "mcpServers": {
     "paperless": {
       "command": "/absolute/path/to/uv",
@@ -16,7 +16,7 @@
       "env": {
         "PAPERLESS_URL": "https://paperless.example.com",
         "PAPERLESS_TOKEN": "your-paperless-api-token",
-        "PAPERLESS_MCP_READONLY": "false",
+        "PAPERLESS_MCP_READONLY": "true",
         "PAPERLESS_MCP_ENABLE_DELETE": "false"
       }
     }

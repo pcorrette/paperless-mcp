@@ -144,7 +144,7 @@ class Settings:
     auth_token: str | None = None
     host: str = DEFAULT_HOST
     port: int = DEFAULT_PORT
-    readonly: bool = False
+    readonly: bool = True
     enable_delete: bool = False
     max_file_bytes: int = 25_000_000
     verify_ssl: bool = True
@@ -202,7 +202,8 @@ _AUTH_TOKEN: Final = _EnvSetting(
 # a locally spawned helper, so it stays opt-in.
 _HOST: Final = _EnvSetting("host", "PAPERLESS_MCP_HOST", _parse_str, DEFAULT_HOST)
 _PORT: Final = _EnvSetting("port", "PAPERLESS_MCP_PORT", _parse_int, DEFAULT_PORT)
-_READONLY: Final = _EnvSetting("readonly", "PAPERLESS_MCP_READONLY", _parse_bool, False)
+# On unless switched off by name: an unset or empty variable must not enable writes.
+_READONLY: Final = _EnvSetting("readonly", "PAPERLESS_MCP_READONLY", _parse_bool, True)
 _ENABLE_DELETE: Final = _EnvSetting(
     "enable_delete", "PAPERLESS_MCP_ENABLE_DELETE", _parse_bool, False
 )
