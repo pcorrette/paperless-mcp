@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Check a built image: script/test-image <image> <expected version>
+set -euo pipefail
+image=$1 version=$2
+fail() { echo "FAILED: $1" >&2; docker logs mcp-test >&2 || true; exit 1; }
+trap 'docker rm -f mcp-test >/dev/null 2>&1 || true' EXIT
+
+# Same hardening as in production. Nothing listens at PAPERLESS_URL.
+env=(-e PAPERLESS_URL=http://127.0.0.1:9 -e PAPERLESS_TOKEN=x)
+run=(docker run --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges "${env[@]}")
+
+if "${run[@]}" --rm "$image"; then fail "started without a key"; fi
+if "${run[@]}" --rm -e PAPERLESS_MCP_AUTH_TOKEN=k -e PAPERLESS_MCP_READONLY=false "$image"; then
+  fail "started with write tools"
+fi
+
+"${run[@]}" -d --name mcp-test -p 127.0.0.1:9123:9123 \
+  -e PAPERLESS_MCP_AUTH_TOKEN=k -e PAPERLESS_MCP_PORT=9123 "$image" >/dev/null
+status() { curl -s -o /dev/null -w '%{http_code}' "$@" || true; }
+url=http://127.0.0.1:9123
+for _ in {1..30}; do [ "$(status $url/healthz)" != 000 ] && break; sleep 1; done
+[ "$(status $url/healthz)" = 503 ] || fail "healthz must be 503 without Paperless"
+[ "$(status $url/mcp)" = 401 ] || fail "no key must give 401"
+[ "$(status -H 'Authorization: Bearer wrong' $url/mcp)" = 401 ] || fail "a wrong key must give 401"
+curl -s $url/healthz | grep -q "\"version\":\"$version\"" || fail "wrong version"
+code=$(status -H 'Authorization: Bearer k' -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' $url/mcp \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}')
+[ "$code" = 200 ] || fail "the right key must work, got $code"
+
+# The image must contain exactly the locked versions.
+docker exec mcp-test python -c 'from importlib.metadata import distributions as d
+for x in d(): print(x.name.lower().replace("_", "-"), x.version)' | grep -v '^paperless-mcp ' | sort -u > /tmp/image.txt
+python3 - <<'PY'
+import tomllib
+lock = {p["name"]: p.get("version") for p in tomllib.load(open("uv.lock", "rb"))["package"]}
+have = dict(line.split() for line in open("/tmp/image.txt"))
+wrong = {n: v for n, v in have.items() if n not in ("pip", "setuptools", "wheel") and lock.get(n) != v}
+assert have and not wrong, f"not the locked versions: {wrong}"
+print(len(have), "packages match uv.lock")
+PY
+echo "image ok"
