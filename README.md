@@ -299,7 +299,7 @@ it never overwrites variables the MCP client already set.
 | `PAPERLESS_MCP_AUTH_TOKEN` | `--auth-token` | _empty_ | Bearer token required on `/mcp` |
 | `PAPERLESS_MCP_READONLY` | `--readonly` / `--no-readonly` | `true` | If true: hide every write/delete tool |
 | `PAPERLESS_MCP_ENABLE_DELETE` | `--enable-delete` | `false` | If true: expose delete tools |
-| `PAPERLESS_MCP_MAX_FILE_BYTES` | `--max-file-bytes` | `25000000` | Cap for file/thumbnail payloads |
+| `PAPERLESS_MCP_MAX_FILE_BYTES` | `--max-file-bytes` | `1000000` | Cap for file/thumbnail payloads |
 | `PAPERLESS_MCP_VERIFY_SSL` | `--no-verify-ssl` | `true` | TLS certificate verification |
 | `PAPERLESS_MCP_TIMEOUT` | `--timeout` | `30` | Per-request HTTP timeout, seconds |
 | `PAPERLESS_MCP_NAME_CACHE_TTL` | `--name-cache-ttl` | `300` | Lifetime of the ID→name snapshot, seconds (`0`: forever) |
@@ -375,16 +375,18 @@ Notes on semantics:
 - Document lists — `search_documents`, `find_similar_documents`,
   `run_saved_view`, `list_trash` — take `fields`. The default `compact` carries
   the ID, title, correspondent, document type, tags, the dates and the page
-  count; `fields="full"` adds the storage path, the owner, both file names, the
-  MIME type and `modified`, and costs roughly three times as much per document.
+  count; `fields="full"` adds the custom fields, the storage path, the owner, both
+  file names, the MIME type and `modified`, and costs roughly three times as much
+  per document. Hits of a full-text `query` also carry `highlights`, the passage
+  that matched.
   `get_document` answers the full set for the one hit that turns out to matter,
   which is usually the cheaper route.
 - `search_everywhere` is the other half: one global-search call that answers
   "what is this called in Paperless?" across documents, tags, correspondents,
   document types, storage paths, custom fields and saved views, so a name
   becomes an ID without paging three `list_*` tools. It cannot filter, sort or
-  page — `limit` caps each category separately and `truncated` says whether it
-  bit. Users, groups, mail rules and workflows are left out on purpose; they
+  page, and Paperless returns at most 3 hits per category: `truncated_categories`
+  names the ones that may have more, and `search_documents` finds all documents. Users, groups, mail rules and workflows are left out on purpose; they
   are admin-tier resources this server does not carry.
 - `search_autocomplete` completes a partial word against the full-text index.
   It answers with vocabulary that actually occurs in the scans — whether an

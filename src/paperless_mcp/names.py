@@ -18,11 +18,17 @@ from collections.abc import AsyncIterable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from pypaperless.exceptions import ForbiddenError
+
 if TYPE_CHECKING:
     from pypaperless import PaperlessClient
     from pypaperless.models import CustomField
 
 log = logging.getLogger(__name__)
+
+#: How long a snapshot with missing names stays valid. Not zero: while Paperless is
+#: down, every waiting tool call would otherwise repeat all six requests.
+_RETRY_SECONDS = 10.0
 
 #: ``id -> name`` for a single resource.
 type NameLookup = Mapping[int, str]
@@ -37,6 +43,8 @@ class NameMap:
     storage_paths: NameLookup = field(default_factory=dict)
     tags: NameLookup = field(default_factory=dict)
     users: NameLookup = field(default_factory=dict)
+    #: False when a lookup failed that may work on the next try.
+    complete: bool = True
 
 
 #: What a formatter falls back to when it is called without a snapshot: every
@@ -58,8 +66,11 @@ def names_of(lookup: NameLookup, pks: Iterable[Any] | None) -> list[str | None]:
     return [name_of(lookup, pk) for pk in (pks or [])]
 
 
-async def _collect(service: AsyncIterable[Any], *, resource: str) -> list[Any]:
+async def _collect(service: AsyncIterable[Any], *, resource: str) -> list[Any] | None:
     """Read every item of a master-data service, tolerating one we cannot access.
+
+    A refusal (403) is permanent and gives an empty list. Any other failure may be
+    gone on the next try and gives ``None``.
 
     ``/api/users/`` is closed to tokens without the right permissions, and
     losing the owner names must not cost us the correspondent names too.
@@ -83,7 +94,7 @@ async def _collect(service: AsyncIterable[Any], *, resource: str) -> list[Any]:
             type(exc).__name__,
             exc,
         )
-        return []
+        return [] if isinstance(exc, ForbiddenError) else None
 
 
 def _index(items: list[Any], attribute: str) -> dict[int, str]:
@@ -122,7 +133,9 @@ async def load_names(paperless: PaperlessClient) -> NameMap:
         _collect(paperless.users, resource="users"),
         _collect(paperless.custom_fields, resource="custom fields"),
     )
-    correspondents, document_types, storage_paths, tags, users, custom_fields = collected
+    correspondents, document_types, storage_paths, tags, users, custom_fields = (
+        items or [] for items in collected
+    )
 
     _prime_custom_field_cache(paperless, custom_fields)
     return NameMap(
@@ -131,6 +144,7 @@ async def load_names(paperless: PaperlessClient) -> NameMap:
         storage_paths=_index(storage_paths, "name"),
         tags=_index(tags, "name"),
         users=_index(users, "username"),
+        complete=None not in collected,
     )
 
 
@@ -197,7 +211,8 @@ class NameCache:
             snapshot = await load_names(paperless)
             if generation == self._generation:
                 self._snapshot = snapshot
-                self._expires_at = time.monotonic() + self._ttl
+                ttl = self._ttl if snapshot.complete else min(self._ttl, _RETRY_SECONDS)
+                self._expires_at = time.monotonic() + ttl
             # Handed to this caller either way: it is the freshest data there is,
             # and retrying instead would let a burst of writes spin.
             return snapshot

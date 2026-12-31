@@ -18,12 +18,13 @@ from pypaperless.exceptions import (
     TaskNotFoundError,
 )
 from pypaperless.models import CustomField, Task
-from pypaperless.models.documents.document import Document
+from pypaperless.models.documents.document import Document, DocumentMeta
 from pypaperless.models.types import CustomFieldType
 from pypaperless.runtime import PaperlessRuntime
 from pypaperless.transport import PaperlessTransport
 
 from paperless_mcp.tools import _task_polling
+from paperless_mcp.tools.documents import MAX_CONTENT_CHARS
 from tests.conftest import (
     FakeService,
     build_mcp,
@@ -160,7 +161,7 @@ async def test_search_documents_passes_filters(make_paperless: Any) -> None:
             "correspondent__id": 7,
             "is_in_inbox": True,
             "created__date__gte": "2026-01-01",
-            "ordering": "-created",
+            "ordering": "-created,-id",
             "query": "invoice",
             "truncate_content": "true",
         }
@@ -254,8 +255,39 @@ async def test_get_document_content_reports_length(make_paperless: Any) -> None:
         "document_id": 3,
         "title": "Bill",
         "characters": len("ocr text"),
+        "offset": 0,
+        "has_more": False,
+        "next_offset": None,
         "content": "ocr text",
     }
+
+
+async def test_a_long_text_is_read_completely_in_parts(make_paperless: Any) -> None:
+    text = "".join(str(n % 10) for n in range(2 * MAX_CONTENT_CHARS + 5))
+    paperless = make_paperless()
+    paperless.documents.get_result = document(3, "Statement", content=text)
+    mcp = build_mcp(make_settings(), paperless)
+
+    parts: list[str] = []
+    offset: int | None = 0
+    while offset is not None:
+        result = await call_tool(mcp, "get_document_content", document_id=3, offset=offset)
+        parts.append(result["content"])
+        offset = result["next_offset"]
+
+    assert [len(part) for part in parts] == [MAX_CONTENT_CHARS, MAX_CONTENT_CHARS, 5]
+    assert "".join(parts) == text
+
+
+@pytest.mark.parametrize(
+    "window", [{"offset": -1}, {"max_characters": 0}, {"max_characters": MAX_CONTENT_CHARS + 1}]
+)
+async def test_a_text_window_outside_the_limits_is_refused(
+    make_paperless: Any, window: dict[str, int]
+) -> None:
+    mcp = build_mcp(make_settings(), make_paperless())
+    result = await call_tool(mcp, "get_document_content", document_id=3, **window)
+    assert result["error"] == "invalid_argument"
 
 
 async def test_get_document_translates_not_found(make_paperless: Any) -> None:
@@ -610,6 +642,7 @@ async def test_delete_document_fetches_lazily(make_paperless: Any) -> None:
 
 async def test_download_document_returns_base64(make_paperless: Any) -> None:
     paperless = make_paperless()
+    paperless.documents.metadata = returns(DocumentMeta(original_size=1))
     paperless.documents.download = returns(
         SimpleNamespace(
             content=b"%PDF-1.4",
@@ -637,6 +670,7 @@ async def test_download_document_says_which_version_was_asked_for(
     to know. The result echoes the request instead of guessing at the answer.
     """
     paperless = make_paperless()
+    paperless.documents.metadata = returns(DocumentMeta(original_size=1))
     paperless.documents.download = returns(
         SimpleNamespace(
             content=b"%PDF", content_type="application/pdf", disposition_filename="a.pdf"
@@ -652,6 +686,7 @@ async def test_download_document_says_which_version_was_asked_for(
 async def test_download_document_rejects_oversized(make_paperless: Any) -> None:
     big = b"x" * (2 * 1024 * 1024)  # 2 MiB > the 1 MiB test cap
     paperless = make_paperless()
+    paperless.documents.metadata = returns(DocumentMeta(original_size=1))
     paperless.documents.download = returns(
         SimpleNamespace(content=big, content_type="application/pdf", disposition_filename="x.pdf")
     )
@@ -661,6 +696,31 @@ async def test_download_document_rejects_oversized(make_paperless: Any) -> None:
     assert result["error"] == "file_too_large"
     assert result["size_bytes"] == len(big)
     assert result["max_bytes"] == 1024 * 1024
+
+
+@pytest.mark.parametrize(
+    ("original", "refused"), [(False, False), (True, True)], ids=["archive", "original"]
+)
+async def test_a_file_over_the_cap_is_not_even_loaded(
+    make_paperless: Any, original: bool, refused: bool
+) -> None:
+    loaded: list[int] = []
+
+    async def _download(pk: int, **_kwargs: Any) -> Any:
+        loaded.append(pk)
+        return SimpleNamespace(content=b"%PDF", content_type=None, disposition_filename=None)
+
+    paperless = make_paperless()
+    paperless.documents.download = _download
+    paperless.documents.metadata = returns(
+        DocumentMeta(has_archive_version=True, archive_size=4, original_size=2 * 1024 * 1024)
+    )
+    mcp = build_mcp(make_settings(), paperless)
+
+    result = await call_tool(mcp, "download_document", document_id=1, original=original)
+
+    assert (result.get("error") == "file_too_large") is refused
+    assert loaded == ([] if refused else [1])
 
 
 async def test_get_document_thumbnail_returns_image_content(make_paperless: Any) -> None:

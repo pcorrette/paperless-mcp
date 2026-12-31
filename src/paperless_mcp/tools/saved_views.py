@@ -21,7 +21,7 @@ from ..client import ToolContext, get_client, get_names
 from ..config import Settings
 from ..formatting import format_saved_view
 from ._arguments import DOCUMENT_PROJECTIONS, DocumentFields
-from ._paging import named_page, page_result, paginate
+from ._paging import named_page, page_result, paginate, stable_ordering
 from ._registry import read_tool, register_tools
 from ._saved_view_filters import translate_filter_rules, view_ordering
 
@@ -113,7 +113,7 @@ async def run_saved_view(
     filters = dict(query.filters)
     ordering = view_ordering(view.sort_field, view.sort_reverse)
     if ordering is not None:
-        filters["ordering"] = ordering
+        filters["ordering"] = stable_ordering(ordering)
     # Neither projection reads `content`, so ask Paperless not to send the full
     # OCR text of every hit. Added after `filters` is echoed into the result:
     # it is transport thrift, not part of what the view selected.

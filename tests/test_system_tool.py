@@ -134,7 +134,7 @@ async def test_run_saved_view_executes_the_view(make_paperless: Any) -> None:
         {
             "correspondent__id": "42",
             "is_in_inbox": 1,
-            "ordering": "-created",
+            "ordering": "-created,-id",
             "truncate_content": "true",
         }
     ]
@@ -144,7 +144,7 @@ async def test_run_saved_view_reports_the_query_it_ran(make_paperless: Any) -> N
     """The translation is only trustworthy if the caller can see its result."""
     result, _ = await _run_view(make_paperless, _view([rule(19, "invoice")]))
 
-    assert result["filters"] == {"title_content": "invoice", "ordering": "-created"}
+    assert result["filters"] == {"title_content": "invoice", "ordering": "-created,-id"}
 
 
 async def test_run_saved_view_joins_repeated_rules_of_one_type(make_paperless: Any) -> None:
@@ -184,7 +184,9 @@ async def test_run_saved_view_honours_ascending_sort(make_paperless: Any) -> Non
 
     _, paperless = await _run_view(make_paperless, view)
 
-    assert paperless.documents.filter_calls == [{"ordering": "title", "truncate_content": "true"}]
+    assert paperless.documents.filter_calls == [
+        {"ordering": "title,id", "truncate_content": "true"}
+    ]
 
 
 async def test_run_saved_view_without_rules_matches_everything(make_paperless: Any) -> None:

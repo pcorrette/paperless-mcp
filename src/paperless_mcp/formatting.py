@@ -110,6 +110,7 @@ def format_document(doc: Document, names: NameMap = EMPTY_NAMES) -> dict[str, An
     storage_path = doc.storage_path
     tags = list(doc.tags or [])
     owner = doc.owner
+    hit = doc.search_hit_
     return {
         "id": doc.id,
         "title": doc.title,
@@ -133,6 +134,9 @@ def format_document(doc: Document, names: NameMap = EMPTY_NAMES) -> dict[str, An
         "page_count": doc.page_count,
         "mime_type": doc.mime_type,
         "is_shared_by_requester": doc.is_shared_by_requester,
+        "custom_fields": [format_custom_field_value(cf) for cf in (doc.custom_fields or [])],
+        # Only a full-text hit has one: the passage that matched.
+        **({"highlights": hit.highlights} if hit and hit.highlights else {}),
     }
 
 
@@ -140,10 +144,11 @@ def format_document(doc: Document, names: NameMap = EMPTY_NAMES) -> dict[str, An
 #:
 #: Identity, the relations a follow-up call filters on, and the dates a request is
 #: usually phrased in. What is missing is what a list is not read for: the storage
-#: path, the owner, both file names, the MIME type and ``modified`` — nine keys that
-#: cost about two thirds of a window and that ``get_document`` answers for the one
-#: document the model actually picks. ``deleted_at`` stays because ``list_trash``
-#: formats through here and is documented as the place to read it.
+#: path, the owner, both file names, the MIME type, ``modified`` and the custom
+#: fields — ten keys that cost about two thirds of a window and that
+#: ``get_document`` answers for the one document the model actually picks.
+#: ``deleted_at`` stays because ``list_trash`` formats through here and is
+#: documented as the place to read it.
 _SUMMARY_KEYS: Final[tuple[str, ...]] = (
     "id",
     "title",
@@ -170,7 +175,10 @@ def format_document_summary(doc: Document, names: NameMap = EMPTY_NAMES) -> dict
     ``KeyError`` under test instead of quietly vanishing from every search result.
     """
     full = format_document(doc, names)
-    return {key: full[key] for key in _SUMMARY_KEYS}
+    summary = {key: full[key] for key in _SUMMARY_KEYS}
+    if "highlights" in full:
+        summary["highlights"] = full["highlights"]
+    return summary
 
 
 def format_custom_field_value(value: Any) -> dict[str, Any]:
@@ -207,7 +215,6 @@ def format_document_detail(doc: Document, names: NameMap = EMPTY_NAMES) -> dict[
     content = doc.content or ""
     base["content_preview"] = content[:CONTENT_PREVIEW_CHARS]
     base["content_characters"] = len(content)
-    base["custom_fields"] = [format_custom_field_value(cf) for cf in (doc.custom_fields or [])]
     # ``Document.notes`` is the notes *service* in pypaperless v6; the embedded
     # payload lives on the aliased ``notes_`` field.
     base["notes"] = [format_note(n, names) for n in (doc.notes_ or [])]
