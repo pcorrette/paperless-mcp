@@ -229,3 +229,32 @@ async def test_descending_without_a_sort_field_is_refused() -> None:
 
 def test_a_custom_field_stays_the_only_sort_key() -> None:
     assert stable_ordering("-custom_field_7") == "-custom_field_7"
+
+
+@pytest.mark.parametrize("fields", ["compact", "full"])
+async def test_a_full_text_hit_in_a_list_shows_the_matching_passage(fields: str) -> None:
+    hit = {
+        "id": 4,
+        "__search_hit__": {"score": 1.5, "rank": 0, "highlights": "die <b>Rechnung</b>"},
+    }
+    mcp = build_mcp(
+        make_settings(),
+        make_client(PaperlessStub(collections={"/api/documents/": [hit, {"id": 5}]})),
+    )
+    result = await call_tool(mcp, "search_documents", query="rechnung", fields=fields)
+    first, second = result["documents"]
+    assert first["highlights"] == "die <b>Rechnung</b>"
+    assert "highlights" not in second
+
+
+async def test_the_full_view_of_a_list_carries_the_custom_fields() -> None:
+    stub = PaperlessStub(
+        collections={
+            "/api/custom_fields/": [{"id": 2, "name": "Tax year", "data_type": "integer"}],
+            "/api/documents/": [{"id": 4, "custom_fields": [{"field": 2, "value": 2025}]}],
+        }
+    )
+    mcp = build_mcp(make_settings(), make_client(stub))
+    result = await call_tool(mcp, "search_documents", fields="full")
+    (field,) = result["documents"][0]["custom_fields"]
+    assert (field["name"], field["value"]) == ("Tax year", 2025)

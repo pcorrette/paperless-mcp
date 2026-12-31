@@ -375,8 +375,10 @@ Notes on semantics:
 - Document lists — `search_documents`, `find_similar_documents`,
   `run_saved_view`, `list_trash` — take `fields`. The default `compact` carries
   the ID, title, correspondent, document type, tags, the dates and the page
-  count; `fields="full"` adds the storage path, the owner, both file names, the
-  MIME type and `modified`, and costs roughly three times as much per document.
+  count; `fields="full"` adds the custom fields, the storage path, the owner, both
+  file names, the MIME type and `modified`, and costs roughly three times as much
+  per document. Hits of a full-text `query` also carry `highlights`, the passage
+  that matched.
   `get_document` answers the full set for the one hit that turns out to matter,
   which is usually the cheaper route.
 - `search_everywhere` is the other half: one global-search call that answers

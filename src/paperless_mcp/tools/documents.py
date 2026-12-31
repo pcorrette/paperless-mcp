@@ -212,10 +212,11 @@ async def search_documents(
     ``fields`` decides how much of each hit comes back. ``compact`` (the
     default) carries the ID, title, correspondent, document type, tags, the
     dates and the page count — everything a hit is normally judged on.
-    ``full`` adds the storage path, the owner, both file names, the MIME
-    type and ``modified``, and costs about three times as much per
+    ``full`` adds the custom fields, the storage path, the owner, both file
+    names, the MIME type and ``modified``, and costs about three times as much per
     document; ``get_document`` answers the same for the one hit that turns
-    out to matter, which is the cheaper way to get there.
+    out to matter, which is the cheaper way to get there. With a ``query``,
+    both also carry ``highlights``, the passage that matched.
     """
     paperless = await get_client(ctx)
     tags_all = await resolve_tags(
