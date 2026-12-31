@@ -1,8 +1,6 @@
 [project]
 name = "paperless-mcp"
-# Placeholder. The release workflow rewrites this from the git tag before
-# building, so the tag is the single source of truth for a published version.
-version = "0.0.0"
+dynamic = ["version"]
 description = "Model Context Protocol server for Paperless-ngx, backed by pypaperless."
 readme = "README.md"
 requires-python = ">=3.13"
@@ -80,8 +78,14 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
+
+# From the last tag plus the commit, so an install says exactly what it runs.
+# The fallback is for builds without a .git folder, such as the Docker image.
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.0.0"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/paperless_mcp"]
