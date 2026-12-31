@@ -23,6 +23,7 @@ from unittest.mock import patch
 
 import httpx
 import pytest
+from mcp.server.mcpserver import MCPServer
 from pypaperless import PaperlessClient
 from pypaperless.exceptions import PaperlessConnectionError
 from starlette.testclient import TestClient
@@ -252,6 +253,31 @@ def test_the_log_contains_no_search_terms(capsys: pytest.CaptureFixture[str]) ->
     server_mod.configure_logging(make_settings())
     logging.getLogger("httpx").info("GET /api/documents/?query=secret-term")
     assert "secret-term" not in capsys.readouterr().err
+
+
+def test_a_rejected_path_cannot_forge_a_log_line(
+    fake_client_class: Any, caplog: pytest.LogCaptureFixture
+) -> None:
+    app = server_mod.build_app(_secured(make_settings(), "secret"))
+    with TestClient(app) as client:
+        assert client.get("/x%0AINFO:%20forged").status_code == 401
+    [message] = [r.getMessage() for r in caplog.records if "Rejected" in r.getMessage()]
+    assert "\n" not in message
+
+
+def test_the_number_of_sessions_is_limited(
+    fake_client_class: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    passed: dict[str, Any] = {}
+    original = MCPServer.streamable_http_app
+
+    def record(self: Any, **kwargs: Any) -> Any:
+        passed.update(kwargs)
+        return original(self, **kwargs)
+
+    monkeypatch.setattr(MCPServer, "streamable_http_app", record)
+    server_mod.build_app(_secured(make_settings(), "secret"))
+    assert passed["max_sessions"] == 1000
 
 
 def test_bearer_auth_guards_the_mcp_endpoint(fake_client_class: Any) -> None:

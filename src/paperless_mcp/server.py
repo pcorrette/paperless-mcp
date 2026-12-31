@@ -132,7 +132,9 @@ def build_app(settings: Settings) -> Starlette:
     # rebinding protection, auto-allowing only localhost Host/Origin headers
     # when it looks like a loopback address. Passing the configured host keeps
     # the container default (0.0.0.0) reachable under its own hostname.
-    mcp_app = mcp.streamable_http_app(host=settings.host)
+    # An idle session takes about 50 KB for 30 minutes. The SDK's default of
+    # 10,000 sessions would need more memory than a small container has.
+    mcp_app = mcp.streamable_http_app(host=settings.host, max_sessions=1000)
 
     async def health(_request: Request) -> JSONResponse:
         healthy = await connection.healthy()
