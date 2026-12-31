@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import hmac
+import logging
 from collections.abc import Iterable
 
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+log = logging.getLogger(__name__)
 
 
 class BearerAuthMiddleware:
@@ -44,6 +47,7 @@ class BearerAuthMiddleware:
         if scope["type"] != "http" or self._authorized(scope):
             await self._app(scope, receive, send)
             return
+        log.warning("Rejected a request to %s: missing or wrong bearer token", scope["path"])
         response = JSONResponse(
             {"error": "unauthorized", "detail": "Missing or invalid bearer token."},
             status_code=401,

@@ -13,9 +13,11 @@ Three invariants matter here:
 from __future__ import annotations
 
 import inspect
+import logging
 from collections.abc import Iterator
 from dataclasses import replace
 from functools import partial
+from types import SimpleNamespace
 from typing import Any, ClassVar
 from unittest.mock import patch
 
@@ -25,6 +27,7 @@ from pypaperless import PaperlessClient
 from pypaperless.exceptions import PaperlessConnectionError
 from starlette.testclient import TestClient
 
+from paperless_mcp import client as client_mod
 from paperless_mcp import server as server_mod
 from paperless_mcp.client import PaperlessConnection
 from paperless_mcp.config import Settings, Transport
@@ -47,6 +50,8 @@ class _FakePaperlessClient:
         self.host_api_version = 10
         self.base_url = url
         self.initialize_error: BaseException | None = None
+        self.statistics_calls = 0
+        self.statistics_error: Exception | None = None
         type(self).instances.append(self)
 
     async def initialize(self) -> None:
@@ -57,6 +62,11 @@ class _FakePaperlessClient:
 
     async def close(self) -> None:
         self.close_calls += 1
+
+    async def statistics(self) -> None:
+        self.statistics_calls += 1
+        if self.statistics_error is not None:
+            raise self.statistics_error
 
 
 @pytest.fixture
@@ -199,7 +209,7 @@ async def _always_fail(_self: Any) -> None:
 
 
 def test_http_app_opens_the_connection_once(fake_client_class: Any) -> None:
-    app = server_mod.build_app(make_settings())
+    app = server_mod.build_app(_secured(make_settings(), "secret"))
     with TestClient(app) as client:
         for _ in range(3):
             client.get("/mcp", headers={"Accept": "application/json,text/event-stream"})
@@ -213,6 +223,35 @@ def test_http_app_serves_an_unauthenticated_health_endpoint(fake_client_class: A
         health = client.get("/healthz")
         assert health.status_code == 200
         assert health.json()["status"] == "ok"
+
+
+def test_the_health_endpoint_reports_an_unusable_paperless(
+    fake_client_class: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(client_mod, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    app = server_mod.build_app(_secured(make_settings(), "secret"))
+    with TestClient(app) as client:
+        fake = fake_client_class.instances[0]
+        fake.statistics_error = PaperlessConnectionError("down")
+        assert client.get("/healthz").status_code == 503
+        fake.statistics_error = None
+        assert client.get("/healthz").status_code == 503
+        assert fake.statistics_calls == 1, "probes within a minute must share one request"
+        clock[0] += 61
+        assert client.get("/healthz").status_code == 200
+
+
+def test_http_app_without_a_token_cannot_be_built(fake_client_class: Any) -> None:
+    app = server_mod.build_app(make_settings())
+    with pytest.raises(ValueError, match="non-empty token"), TestClient(app):
+        pass
+
+
+def test_the_log_contains_no_search_terms(capsys: pytest.CaptureFixture[str]) -> None:
+    server_mod.configure_logging(make_settings())
+    logging.getLogger("httpx").info("GET /api/documents/?query=secret-term")
+    assert "secret-term" not in capsys.readouterr().err
 
 
 def test_bearer_auth_guards_the_mcp_endpoint(fake_client_class: Any) -> None:

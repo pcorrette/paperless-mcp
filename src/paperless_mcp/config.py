@@ -263,6 +263,13 @@ def _required(overrides: Mapping[str, object], field: str, env: str, hint: str) 
 
 
 def _validate(settings: Settings) -> None:
+    if settings.transport == Transport.HTTP:
+        if not settings.auth_token:
+            raise ConfigError("PAPERLESS_MCP_AUTH_TOKEN is required with the http transport")
+        if not settings.readonly:
+            raise ConfigError(
+                "The http transport is read-only: remove PAPERLESS_MCP_READONLY=false"
+            )
     if not 0 <= settings.port <= 65535:
         raise ConfigError(f"PAPERLESS_MCP_PORT must be 0-65535, got {settings.port}")
     if settings.max_file_bytes <= 0:

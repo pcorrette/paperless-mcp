@@ -199,7 +199,8 @@ def safe_tool[F: Callable[..., Awaitable[Any]]](func: F) -> F:
             translated = translate_error(exc)
             if translated is None:
                 raise
-            log.info("%s raised %s: %s", func.__name__, type(exc).__name__, exc)
+            # Without the message: it can contain the URL and so the search terms.
+            log.info("%s raised %s", func.__name__, type(exc).__name__)
             return translated
 
     return cast("F", wrapper)

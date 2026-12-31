@@ -90,6 +90,9 @@ def configure_logging(settings: Settings) -> None:
         stream=sys.stderr,
         force=True,
     )
+    # httpx logs every URL at INFO, and those contain the search terms.
+    if settings.log_level != "DEBUG":
+        logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def build_mcp(settings: Settings, connection: PaperlessConnection | None = None) -> MCPServer:
@@ -132,7 +135,11 @@ def build_app(settings: Settings) -> Starlette:
     mcp_app = mcp.streamable_http_app(host=settings.host)
 
     async def health(_request: Request) -> JSONResponse:
-        return JSONResponse({"status": "ok", "version": __version__})
+        healthy = await connection.healthy()
+        return JSONResponse(
+            {"status": "ok" if healthy else "paperless_unavailable", "version": __version__},
+            status_code=200 if healthy else 503,
+        )
 
     @asynccontextmanager
     async def app_lifespan(app: Starlette) -> AsyncIterator[None]:
@@ -142,22 +149,16 @@ def build_app(settings: Settings) -> Starlette:
         async with connection, mcp_app.router.lifespan_context(app):
             yield
 
-    middleware: list[Middleware] = []
-    if settings.auth_token:
-        middleware.append(
-            Middleware(
-                BearerAuthMiddleware,
-                token=settings.auth_token,
-                # The container healthcheck must work without the shared secret.
-                exempt_paths=(HEALTH_PATH,),
-            )
+    middleware = [
+        Middleware(
+            BearerAuthMiddleware,
+            # Refuses an empty token itself, so a caller that skipped load_settings
+            # cannot open the endpoint either.
+            token=settings.auth_token or "",
+            # The container healthcheck must work without the shared secret.
+            exempt_paths=(HEALTH_PATH,),
         )
-    else:
-        log.warning(
-            "PAPERLESS_MCP_AUTH_TOKEN is not set - the MCP endpoint is unauthenticated. "
-            "Only acceptable on a trusted network or behind a reverse proxy."
-        )
-
+    ]
     return Starlette(
         routes=[Route(HEALTH_PATH, health), Mount("/", app=mcp_app)],
         middleware=middleware,

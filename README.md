@@ -296,7 +296,7 @@ it never overwrites variables the MCP client already set.
 | `PAPERLESS_MCP_TRANSPORT` | `--transport` / `--stdio` / `--http` | `stdio` | `stdio` or `http` |
 | `PAPERLESS_MCP_HOST` | `--host` | `127.0.0.1` | Bind address (http only) |
 | `PAPERLESS_MCP_PORT` | `--port` | `8000` | Bind port (http only) |
-| `PAPERLESS_MCP_AUTH_TOKEN` | `--auth-token` | _empty_ | Bearer token required on `/mcp` |
+| `PAPERLESS_MCP_AUTH_TOKEN` | `--auth-token` | _empty_ | Bearer token for `/mcp`; the http transport does not start without it |
 | `PAPERLESS_MCP_READONLY` | `--readonly` / `--no-readonly` | `true` | If true: hide every write/delete tool |
 | `PAPERLESS_MCP_ENABLE_DELETE` | `--enable-delete` | `false` | If true: expose delete tools |
 | `PAPERLESS_MCP_MAX_FILE_BYTES` | `--max-file-bytes` | `1000000` | Cap for file/thumbnail payloads |
@@ -564,10 +564,19 @@ because the archive was briefly unreachable.
 
 ## Running over HTTP / in Docker
 
-The server also speaks Streamable HTTP at `/mcp`, guarded by a bearer token,
-and the repo ships a `Dockerfile` and a `docker-compose.yml` for exactly that.
-Documentation for this path is coming — start with the uv setup above; it is
-the supported route for now.
+The server also speaks Streamable HTTP at `/mcp`, and the repo ships a
+`Dockerfile` and a `docker-compose.yml` for exactly that. Over HTTP it is always
+read-only and does not start without `PAPERLESS_MCP_AUTH_TOKEN`. The token opens
+every document the Paperless user can see, so put TLS in front of the server and
+limit who can reach it.
+
+`/healthz` needs no token. It answers 503 while Paperless is unreachable or
+refuses its API token; the result is reused for a minute.
+
+Search terms are kept out of the log, except at level `DEBUG`.
+
+A tag `vX.Y.Z` publishes `ghcr.io/pcorrette/paperless-mcp:X.Y.Z`. The image
+contains the versions from `uv.lock`; `script/test-image` checks that.
 
 ## Out of scope (for now)
 

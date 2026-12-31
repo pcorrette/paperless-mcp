@@ -100,6 +100,7 @@ def test_env_reads_the_new_transport_settings(
     monkeypatch.setenv("PAPERLESS_URL", "http://x")
     monkeypatch.setenv("PAPERLESS_TOKEN", "y")
     monkeypatch.setenv("PAPERLESS_MCP_TRANSPORT", "http")
+    monkeypatch.setenv("PAPERLESS_MCP_AUTH_TOKEN", "secret")
     monkeypatch.setenv("PAPERLESS_MCP_HOST", "0.0.0.0")
     monkeypatch.setenv("PAPERLESS_MCP_VERIFY_SSL", "false")
     monkeypatch.setenv("PAPERLESS_MCP_TIMEOUT", "5.5")
@@ -145,6 +146,7 @@ def test_cli_flags_win_over_the_environment(
     monkeypatch.setenv("PAPERLESS_URL", "http://from-env")
     monkeypatch.setenv("PAPERLESS_TOKEN", "env-token")
     monkeypatch.setenv("PAPERLESS_MCP_PORT", "9000")
+    monkeypatch.setenv("PAPERLESS_MCP_AUTH_TOKEN", "secret")
 
     s = resolve_settings(
         ["--url", "http://from-cli", "--port", "1234", "--http", "--env-file", "/nonexistent"]
@@ -227,14 +229,14 @@ def test_an_unparsable_variable_still_fails_when_nothing_overrides_it(
         ({"port": "1234"}, "port", 1234),
         ({"request_timeout": "2.5"}, "request_timeout", 2.5),
         ({"log_level": "debug"}, "log_level", "DEBUG"),
-        ({"transport": "HTTP"}, "transport", "http"),
+        ({"transport": "HTTP", "auth_token": "secret"}, "transport", "http"),
         # An already-typed value passes through rather than round-tripping
         # through str(), which is what a CLI flag always supplies.
         ({"port": 1234}, "port", 1234),
         ({"request_timeout": 2.5}, "request_timeout", 2.5),
         ({"name_cache_ttl": 15}, "name_cache_ttl", 15.0),
         ({"auth_token": "  shared-secret  "}, "auth_token", "shared-secret"),
-        # An empty token means "no authentication", the same as an unset one.
+        # An empty token is the same as an unset one.
         ({"auth_token": "   "}, "auth_token", None),
     ],
 )
@@ -245,10 +247,10 @@ def test_an_override_is_parsed_like_an_environment_value(
     assert getattr(load_settings(overrides), field) == expected
 
 
-def test_an_empty_auth_token_variable_means_no_authentication(
+def test_an_empty_auth_token_variable_counts_as_unset(
     monkeypatch: pytest.MonkeyPatch, configured: None
 ) -> None:
-    """.env ships PAPERLESS_MCP_AUTH_TOKEN= as the documented way to opt out."""
+    """.env.example ships PAPERLESS_MCP_AUTH_TOKEN= empty."""
     monkeypatch.setenv("PAPERLESS_MCP_AUTH_TOKEN", "")
     assert load_settings().auth_token is None
     monkeypatch.setenv("PAPERLESS_MCP_AUTH_TOKEN", " shared-secret ")
@@ -326,6 +328,7 @@ def test_cli_reports_a_taken_port_without_a_traceback(
         raise OSError(98, "Address already in use")
 
     monkeypatch.setattr("paperless_mcp.__main__.serve", refuse)
+    monkeypatch.setenv("PAPERLESS_MCP_AUTH_TOKEN", "secret")
     exit_code = main(["--http", "--port", "8123", "--env-file", "/nonexistent"])
 
     assert exit_code == 1
@@ -363,3 +366,18 @@ def test_a_dotenv_file_is_read_only_when_named(
     assert "HTTP_PROXY" not in os.environ
     resolve_settings(["--env-file", str(dotenv)])
     assert os.environ["HTTP_PROXY"] == "http://elsewhere"
+
+
+@pytest.mark.parametrize(
+    ("overrides", "reason"),
+    [
+        ({}, "AUTH_TOKEN is required"),
+        ({"auth_token": "  "}, "AUTH_TOKEN is required"),
+        ({"auth_token": "secret", "readonly": False}, "read-only"),
+    ],
+)
+def test_the_http_transport_refuses_to_start_open_or_writable(
+    configured: None, overrides: dict[str, object], reason: str
+) -> None:
+    with pytest.raises(ConfigError, match=reason):
+        load_settings({"transport": "http", **overrides})

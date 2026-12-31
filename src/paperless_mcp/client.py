@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any, Self, TypedDict
 
@@ -25,6 +26,9 @@ from .config import Settings
 from .names import NameCache, NameMap
 
 log = logging.getLogger(__name__)
+
+#: How long one health check result is reused, so probes do not load Paperless.
+_HEALTH_SECONDS = 60.0
 
 
 class LifespanContext(TypedDict):
@@ -82,6 +86,8 @@ class PaperlessConnection:
         self._client: PaperlessClient | None = None
         self._lock = asyncio.Lock()
         self._names = NameCache(settings.name_cache_ttl)
+        self._healthy = False
+        self._health_expires_at = 0.0
 
     async def __aenter__(self) -> Self:
         """Open the connection and probe Paperless once, tolerating failure."""
@@ -170,6 +176,18 @@ class PaperlessConnection:
                     client.host_api_version,
                 )
         return client
+
+    async def healthy(self) -> bool:
+        """Tell whether Paperless answers and accepts the token, checked once a minute."""
+        if time.monotonic() >= self._health_expires_at:
+            try:
+                await (await self.client()).statistics()
+                self._healthy = True
+            except (PaperlessError, httpx.HTTPError) as exc:
+                log.warning("Health check failed: %s", type(exc).__name__)
+                self._healthy = False
+            self._health_expires_at = time.monotonic() + _HEALTH_SECONDS
+        return self._healthy
 
     async def names(self) -> NameMap:
         """Return the ``id -> name`` snapshot, loading the master data on first use.

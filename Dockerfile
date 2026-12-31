@@ -8,15 +8,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /uvx /usr/local/bin/
 
 WORKDIR /app
 
-# Resolve and install deps using only the manifest first for better layer caching.
-COPY pyproject.toml README.md ./
+COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 
-RUN uv sync --no-dev --frozen 2>/dev/null || uv sync --no-dev
+# The build context has no .git to read the version from.
+ARG VERSION=0.0.0
+RUN SETUPTOOLS_SCM_PRETEND_VERSION=$VERSION uv sync --no-dev --frozen
 
 # --- runtime ---------------------------------------------------------------
 FROM python:3.13-slim AS runtime
