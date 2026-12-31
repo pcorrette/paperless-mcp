@@ -160,7 +160,7 @@ async def test_search_documents_passes_filters(make_paperless: Any) -> None:
             "correspondent__id": 7,
             "is_in_inbox": True,
             "created__date__gte": "2026-01-01",
-            "ordering": "-created",
+            "ordering": "-created,-id",
             "query": "invoice",
             "truncate_content": "true",
         }

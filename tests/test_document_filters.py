@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
+from paperless_mcp.tools._paging import stable_ordering
 from paperless_mcp.tools.documents import (
     _DATE_FILTERS,
     _FILTERS,
@@ -74,7 +75,9 @@ async def test_each_argument_becomes_its_paperless_lookup(
     assert params[lookup] == sent
 
 
-@pytest.mark.parametrize(("descending", "expected"), [(False, "created"), (True, "-created")])
+@pytest.mark.parametrize(
+    ("descending", "expected"), [(False, "created,id"), (True, "-created,-id")]
+)
 async def test_ordering_carries_the_direction(descending: bool, expected: str) -> None:
     params = await _params(order_by="created", descending=descending)
     assert params["ordering"] == expected
@@ -215,3 +218,14 @@ def test_every_table_argument_is_a_search_documents_parameter() -> None:
     parameters = set(inspect.signature(search_documents).parameters)
     assert {argument for argument, _ in _FILTERS} <= parameters
     assert parameters >= _DATE_FILTERS
+
+
+async def test_descending_without_a_sort_field_is_refused() -> None:
+    mcp = build_mcp(make_settings(), make_client(PaperlessStub()))
+    result = await call_tool(mcp, "search_documents", descending=True)
+    assert result["error"] == "invalid_argument"
+    assert "order_by" in result["cause"]
+
+
+def test_a_custom_field_stays_the_only_sort_key() -> None:
+    assert stable_ordering("-custom_field_7") == "-custom_field_7"

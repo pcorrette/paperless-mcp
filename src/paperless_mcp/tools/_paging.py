@@ -109,6 +109,20 @@ def _slice_plan(offset: int, limit: int) -> tuple[int, int, int]:
     return page_size, offset // page_size + 1, offset % page_size
 
 
+def stable_ordering(ordering: str) -> str:
+    """Add the ID as last sort key, so documents with equal values keep their order.
+
+    Paperless sorts by exactly the keys it is given. Without a unique one the
+    database may order ties differently for every page, and a walk through the
+    pages then repeats some documents and misses others.
+
+    A custom field has to stand alone, Paperless reads the rest as part of its ID.
+    """
+    if ordering.lstrip("-").startswith("custom_field_"):
+        return ordering
+    return f"{ordering},-id" if ordering.startswith("-") else f"{ordering},id"
+
+
 async def paginate(
     service: Filterable,
     filters: Mapping[str, Any] | None = None,

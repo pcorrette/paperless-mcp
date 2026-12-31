@@ -33,7 +33,7 @@ from ._custom_field_query import build_custom_field_query
 from ._dates import parse_date, parse_datetime
 from ._errors import ToolInputError, ToolResultError, translate_error
 from ._master_data import apply_values
-from ._paging import MAX_PAGE_LIMIT, local_page, named_page, page_result, paginate
+from ._paging import MAX_PAGE_LIMIT, local_page, named_page, page_result, paginate, stable_ordering
 from ._registry import delete_tool, read_tool, register_tools, write_tool
 from ._relations import resolve_assignment, resolve_tags
 from ._task_polling import (
@@ -108,8 +108,10 @@ def _build_doc_filters(
         filters[lookup] = value
     if supplied:
         raise TypeError(f"not a document filter: {sorted(supplied)}")
+    if descending and not order_by:
+        raise ToolInputError("descending needs order_by, the field to sort by")
     if order_by:
-        filters["ordering"] = f"-{order_by}" if descending else order_by
+        filters["ordering"] = stable_ordering(f"-{order_by}" if descending else order_by)
     return filters
 
 
@@ -159,7 +161,8 @@ async def search_documents(
     Pass ``query`` for a full-text search over the OCR index (Whoosh syntax,
     e.g. ``invoice AND 2024``); pass any of the other arguments to filter
     server-side. Combining both is allowed. Date arguments are ISO dates
-    (``YYYY-MM-DD``).
+    (``YYYY-MM-DD``) and include the day they name: July is ``created_after``
+    the 1st and ``created_before`` the 31st, not the 1st of August.
 
     Tags, correspondent, document type and storage path each filter by name
     or by ID: pass ``*_name`` / ``*_names`` when the value comes from the
@@ -195,10 +198,12 @@ async def search_documents(
       ``month``, ``day``, ``quarter``, ``week``, ``week_day``, ``iso_year``
       and ``iso_week_day``
 
-    The accepted ``order_by`` values are in this tool's schema.
+    The accepted ``order_by`` values are in this tool's schema. Without it,
+    the newest ``created`` date comes first, or the best match for a ``query``.
 
     Results are paged: ``total`` is the number of matches and ``has_more``
-    tells you whether to request the next ``offset``. ``limit`` may not
+    tells you whether to request the next ``offset``. An ``offset`` past the
+    last match reports ``total: null``. ``limit`` may not
     exceed 100, and a window that size is already a large result — ask for
     what you need and page for the rest, rather than pulling the archive
     into one call. Document text is *not* included — call
