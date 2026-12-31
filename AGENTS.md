@@ -107,7 +107,7 @@ New behavior needs a test. `tests/*` is exempt from the pydocstyle rules.
 
 The tool surface is the public API. Renaming a tool, dropping a parameter or changing a return
 shape breaks every MCP client in the field: additive changes are cheap, everything else is a
-breaking change and gets the `breaking-change` label.
+breaking change: say so in the PR title.
 
 - **Tools never raise.** Every tool is wrapped in `@safe_tool`, which turns pypaperless exceptions
   into `{"error": ..., "detail": ..., "cause": ...}`. A protocol-level failure gives the model
@@ -260,10 +260,6 @@ already has.
   committing to `main` directly.
 - Title format: `<type>: <summary>` (e.g. `fix:`, `feat:`, `docs:`, `ci:`); a breaking change is
   `feat!:`.
-- Every PR needs at least one of `breaking-change`, `bugfix`, `ci`, `dependencies`,
-  `documentation`, `enhancement`, `maintenance`, `new-feature`, `performance`, `refactor` or CI
-  fails. The label drives both the release-notes category and the version bump, so pick the one
-  that matches the user-visible effect.
 - Before opening a PR, all `## Dev Commands` pass and the `## Testing instructions` are satisfied
   (report the live-check result or the skip reason).
 - Fill in the PR template and do not uncheck/remove its checkboxes.
