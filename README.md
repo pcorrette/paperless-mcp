@@ -299,7 +299,7 @@ it never overwrites variables the MCP client already set.
 | `PAPERLESS_MCP_AUTH_TOKEN` | `--auth-token` | _empty_ | Bearer token required on `/mcp` |
 | `PAPERLESS_MCP_READONLY` | `--readonly` / `--no-readonly` | `true` | If true: hide every write/delete tool |
 | `PAPERLESS_MCP_ENABLE_DELETE` | `--enable-delete` | `false` | If true: expose delete tools |
-| `PAPERLESS_MCP_MAX_FILE_BYTES` | `--max-file-bytes` | `25000000` | Cap for file/thumbnail payloads |
+| `PAPERLESS_MCP_MAX_FILE_BYTES` | `--max-file-bytes` | `1000000` | Cap for file/thumbnail payloads |
 | `PAPERLESS_MCP_VERIFY_SSL` | `--no-verify-ssl` | `true` | TLS certificate verification |
 | `PAPERLESS_MCP_TIMEOUT` | `--timeout` | `30` | Per-request HTTP timeout, seconds |
 | `PAPERLESS_MCP_NAME_CACHE_TTL` | `--name-cache-ttl` | `300` | Lifetime of the ID→name snapshot, seconds (`0`: forever) |

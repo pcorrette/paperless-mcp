@@ -146,7 +146,7 @@ class Settings:
     port: int = DEFAULT_PORT
     readonly: bool = True
     enable_delete: bool = False
-    max_file_bytes: int = 25_000_000
+    max_file_bytes: int = 1_000_000
     verify_ssl: bool = True
     request_timeout: float = 30.0
     name_cache_ttl: float = 300.0
@@ -208,7 +208,7 @@ _ENABLE_DELETE: Final = _EnvSetting(
     "enable_delete", "PAPERLESS_MCP_ENABLE_DELETE", _parse_bool, False
 )
 _MAX_FILE_BYTES: Final = _EnvSetting(
-    "max_file_bytes", "PAPERLESS_MCP_MAX_FILE_BYTES", _parse_int, 25_000_000
+    "max_file_bytes", "PAPERLESS_MCP_MAX_FILE_BYTES", _parse_int, 1_000_000
 )
 _VERIFY_SSL: Final = _EnvSetting("verify_ssl", "PAPERLESS_MCP_VERIFY_SSL", _parse_bool, True)
 _REQUEST_TIMEOUT: Final = _EnvSetting(

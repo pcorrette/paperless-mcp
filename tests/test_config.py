@@ -48,7 +48,7 @@ def test_load_settings_minimal(monkeypatch: pytest.MonkeyPatch, clean_env: None)
     assert s.port == 8000
     assert s.readonly is True
     assert s.enable_delete is False
-    assert s.max_file_bytes == 25_000_000
+    assert s.max_file_bytes == 1_000_000
     assert s.verify_ssl is True
     assert s.request_timeout == 30.0
     assert s.log_level == "INFO"
