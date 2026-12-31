@@ -1,39 +1,23 @@
 ---
 name: Image
 
-# A pull request builds and tests the image. A tag vX.Y.Z also publishes
-# ghcr.io/pcorrette/paperless-mcp:X.Y.Z.
+# Builds and tests the image, but does not publish it: a package of a public
+# repository is public, and that cannot be undone.
 # yamllint disable-line rule:truthy
 on:
   pull_request:
-  push:
-    tags: ["v*.*.*"]
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   image:
     name: Image
     runs-on: ubuntu-latest
-    env:
-      IMAGE: ghcr.io/pcorrette/paperless-mcp
     steps:
       - name: ⤵️ Check out code from GitHub
         uses: actions/checkout@v7.0.1
       - name: 🏗 Build
-        run: |
-          version=0.0.0
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          docker build --build-arg VERSION="$version" -t "$IMAGE:$version" .
+        run: docker build --build-arg VERSION=0.0.1 -t paperless-mcp:ci .
       - name: 🚀 Test the container
-        run: script/test-image "$IMAGE:$VERSION" "$VERSION"
-      - name: 📦 Publish
-        if: github.ref_type == 'tag'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$VERSION"
+        run: script/test-image paperless-mcp:ci 0.0.1

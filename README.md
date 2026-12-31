@@ -575,8 +575,9 @@ refuses its API token; the result is reused for a minute.
 
 Search terms are kept out of the log, except at level `DEBUG`.
 
-A tag `vX.Y.Z` publishes `ghcr.io/pcorrette/paperless-mcp:X.Y.Z`. The image
-contains the versions from `uv.lock`; `script/test-image` checks that.
+There is no published image; build it with
+`docker build --build-arg VERSION=X.Y.Z -t paperless-mcp .`. It contains the
+versions from `uv.lock`; `script/test-image` checks that.
 
 ## Out of scope (for now)
 
