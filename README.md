@@ -52,7 +52,7 @@ the caller, not a human clicking through a UI:
   `/healthz` for container probes.
 - **Tunable surface**: read-only by default, writes need `PAPERLESS_MCP_READONLY=false`
   and deletes require explicit opt-in (`PAPERLESS_MCP_ENABLE_DELETE=true`).
-  30 tools by default, 54 with writes, 64 with deletes as well.
+  29 tools by default, 54 with writes, 64 with deletes as well.
 - **Workflow prompts**: three slash commands — `triage_inbox`,
   `monthly_review`, `find_duplicates` — that chain the tools into the jobs an
   archive actually needs, with the Paperless-specific judgement calls written
@@ -332,7 +332,8 @@ discovering them by hitting one.
 `list_active_tasks`, `list_tasks`, `get_task`, `get_statistics`,
 `get_system_status`, `get_paperless_info`, `search_autocomplete`,
 `get_document_suggestions`,
-`get_document_ai_suggestions`.
+`get_document_ai_suggestions` (only with `READONLY=false`, because it makes
+Paperless send the document to its own LLM).
 
 **Write** (requires `READONLY=false`): `upload_document`,
 `update_document`, `add_document_note`, `bulk_edit_documents`,
