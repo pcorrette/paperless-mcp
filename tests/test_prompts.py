@@ -125,6 +125,7 @@ async def test_readonly_triage_proposes_instead_of_writing() -> None:
     text = await render(make_settings(readonly=True), "triage_inbox")
     assert "read-only" in text
     assert "bulk_edit_documents" not in text
+    assert "get_document_ai_suggestions" not in text
     assert "proposal" in text
 
 

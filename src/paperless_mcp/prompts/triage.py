@@ -39,20 +39,25 @@ Step 1 — per document, collect evidence before deciding anything.
   what the document actually is — a full scan is mostly boilerplate you pay for in context.
 - `get_document_suggestions(id)`: the classifier Paperless trained on your own archive. Cheap, and
   structurally unable to invent anything — it can only propose objects that already exist.
+{ai_suggestions}- `find_similar_documents(id, limit=5)`: the strongest source, and the one no
+  classifier can give you. If last year's letter from the same sender is already in the archive,
+  the way *it* is
+  filed is the answer. Consistency with what is already there beats a marginally better label."""
+
+#: Only where the tool is registered, see ``tools/ai.py``.
+_AI_EVIDENCE = """\
 - `get_document_ai_suggestions(id)`: the LLM suggestions of the Paperless instance itself. Richer,
   and the only source that can propose a *new* correspondent or tag, in the `suggested_*` lists.
   Optional: when it answers `{"error": ...}` because AI is not enabled server-side, drop it and
   carry on with the classifier — do not retry it on every following document.
-- `find_similar_documents(id, limit=5)`: the strongest of the three, and the one no classifier can
-  give you. If last year's letter from the same sender is already in the archive, the way *it* is
-  filed is the answer. Consistency with what is already there beats a marginally better label."""
+"""
 
 _DECIDE = """\
 Step 2 — decide, per document: correspondent, document type, storage path, tags, title, date.
 
 - Where the sources agree, that is the answer. Do not second-guess it.
 - Where they disagree, the order of trust is: an existing sibling from `find_similar_documents`,
-  then the classifier, then the AI suggestion, then your own reading of the text.
+  then the classifier, then an AI suggestion if you have one, then your own reading of the text.
 - A title is a filing label, not the heading the OCR happened to pick up. "<sender> — <what it is>
   <period>" reads well in a list and sorts sensibly: "Stadtwerke München — Jahresabrechnung 2025".
 - `created` is the date printed *on* the document, not the day it was scanned. Correct it when the
@@ -116,7 +121,7 @@ def register(mcp: MCPServer, settings: Settings) -> None:
             _INTRO.format(limit=limit),
             capability_note(settings),
             _SETUP.format(limit=limit, page_limit=MAX_PAGE_LIMIT),
-            _EVIDENCE,
+            _EVIDENCE.format(ai_suggestions=_AI_EVIDENCE if settings.expose_writes else ""),
             _DECIDE,
             _APPLY if settings.expose_writes else _PROPOSE,
             _REPORT,

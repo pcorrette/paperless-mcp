@@ -53,11 +53,10 @@ async def get_document_ai_suggestions(ctx: ToolContext, document_id: int) -> dic
 
 def register(mcp: MCPServer, settings: Settings) -> None:
     """Register the suggestion tools this deployment exposes."""
-    register_tools(
-        mcp,
-        settings,
-        (
-            read_tool(get_document_suggestions),
-            read_tool(get_document_ai_suggestions),
-        ),
-    )
+    specs = [read_tool(get_document_suggestions)]
+    # Changes nothing in Paperless, but makes it send the document to its own LLM,
+    # which costs money and may be an external service. Paperless asks for change
+    # rights here too.
+    if settings.expose_writes:
+        specs.append(read_tool(get_document_ai_suggestions))
+    register_tools(mcp, settings, specs)
