@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 import pytest
-from pypaperless.exceptions import ForbiddenError
+from pypaperless.exceptions import ForbiddenError, UnexpectedStatusError
 from pypaperless.models.custom_fields import CustomField, CustomFieldSelectValue
 from pypaperless.models.documents.document import Document
 
@@ -170,3 +170,32 @@ async def test_a_select_custom_field_resolves_to_its_label(make_paperless: Any) 
     assert isinstance(value, CustomFieldSelectValue)
     assert value.name == "Contract status"
     assert value.label == "Active"
+
+
+@pytest.mark.parametrize(
+    ("status", "reads"), [(503, 2), (403, 1)], ids=["temporary-failure", "permanent-refusal"]
+)
+async def test_names_missing_after_a_temporary_failure_are_read_again_soon(
+    make_paperless: Any, monkeypatch: pytest.MonkeyPatch, status: int, reads: int
+) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(names_mod, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    response = httpx.Response(status, request=httpx.Request("GET", "http://test/"))
+    paperless = _populated(make_paperless())
+    working = paperless.correspondents
+    paperless.correspondents = FakeService()
+    paperless.correspondents.pages = _raising(
+        ForbiddenError(response) if status == 403 else UnexpectedStatusError(response)
+    )
+    cache = NameCache(ttl=300)
+
+    assert (await cache.get(paperless)).correspondents == {}
+    paperless.correspondents = working
+    # Straight afterwards nothing is read again, so an outage is not made worse.
+    await cache.get(paperless)
+    assert len(paperless.tags.page_calls) == 1
+
+    clock[0] += 11
+    recovered = await cache.get(paperless)
+    assert len(paperless.tags.page_calls) == reads
+    assert recovered.correspondents == ({1: "Utilities"} if reads == 2 else {})
