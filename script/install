@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Install the checked-out commit as a standalone tool, with the versions in uv.lock.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if [[ -n "$(git status --porcelain)" ]]; then
+    echo "Uncommitted changes: commit or stash them, so the version names what runs." >&2
+    exit 1
+fi
+
+constraints="$(mktemp)"
+trap 'rm -f "${constraints}"' EXIT
+uv export --quiet --frozen --no-dev --no-emit-project --no-hashes --output-file "${constraints}"
+uv tool install --force --reinstall --constraints "${constraints}" .

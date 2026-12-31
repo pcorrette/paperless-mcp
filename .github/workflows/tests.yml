@@ -48,3 +48,18 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.xml
           fail_ci_if_error: false
+
+  # The lock file is what we install, so the job above decides. This one warns
+  # early when a new release of a dependency breaks the server.
+  newest-dependencies:
+    name: Newest dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@v7.0.1
+      - name: 🏗 Set up uv
+        uses: astral-sh/setup-uv@v9.0.0
+      - name: 🏗 Install the newest allowed dependencies
+        run: uv sync --upgrade --group dev --python "$COVERAGE_PYTHON"
+      - name: 🚀 Run pytest
+        run: uv run --no-sync pytest -q

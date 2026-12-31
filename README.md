@@ -156,44 +156,33 @@ the caller, not a human clicking through a UI:
 
 ## Installation — uv
 
-[`paperless-mcp` is on PyPI](https://pypi.org/project/paperless-mcp/), so `uv`
-can install it without a clone. Every dependency is a stable release, so no
-resolver flags are needed.
-
-### Install it as a tool (recommended)
+This is a fork. The `paperless-mcp` package on PyPI is the upstream project and
+does not contain our changes, so install from a clone:
 
 ```bash
-uv tool install paperless-mcp
+git clone https://github.com/pcorrette/paperless-mcp
+cd paperless-mcp
+script/install
 ```
 
-That leaves a standalone `paperless-mcp` executable on your `PATH`. Note down
-its absolute path — the MCP client will need it — and check it runs:
+`script/install` installs the commit you have checked out, with exactly the
+dependency versions in `uv.lock`. A plain `uv tool install git+https://…` ignores
+the lock file and picks the newest versions instead.
+
+That leaves a standalone `paperless-mcp` executable on your `PATH`. Changes in
+the clone do not affect it until you run `script/install` again. Note down its
+absolute path — the MCP client will need it — and check which commit it runs:
 
 ```bash
-command -v paperless-mcp   # macOS/Linux, typically ~/.local/bin/paperless-mcp
-where paperless-mcp        # Windows
-paperless-mcp --help
+command -v paperless-mcp   # typically ~/.local/bin/paperless-mcp
+paperless-mcp --version
 ```
-
-Later releases: `uv tool upgrade paperless-mcp`, then restart the client.
-
-### Or run it straight from PyPI, without installing
-
-```bash
-uvx --from paperless-mcp paperless-mcp --help
-```
-
-`uvx` resolves into a cache on first use and reuses it afterwards. Handy for a
-quick look or for running the HTTP transport ad hoc; for a client that spawns
-the server on every launch, the installed tool above is the tidier option.
 
 ### Connect Claude Desktop
 
 Add the `paperless` entry to your `claude_desktop_config.json` and restart the
 app completely (quit it, don't just close the window — the config is read once
 at startup).
-
-With the tool installed, `command` is the only path involved:
 
 ```json
 {
@@ -211,28 +200,9 @@ With the tool installed, `command` is the only path involved:
 }
 ```
 
-Or let the client drive `uvx`, with the invocation moved into `args`:
-
-```json
-{
-  "mcpServers": {
-    "paperless": {
-      "command": "/absolute/path/to/uvx",
-      "args": ["--from", "paperless-mcp", "paperless-mcp"],
-      "env": {
-        "PAPERLESS_URL": "https://paperless.example.com",
-        "PAPERLESS_TOKEN": "your-paperless-api-token",
-        "PAPERLESS_MCP_READONLY": "false",
-        "PAPERLESS_MCP_ENABLE_DELETE": "false"
-      }
-    }
-  }
-}
-```
-
-`command` must be **absolute** in both cases. Claude Desktop does not inherit
-your shell `PATH`, so a bare `paperless-mcp` or `uvx` usually fails to resolve —
-paste what `command -v` / `where` reported above.
+`command` must be **absolute**. Claude Desktop does not inherit your shell
+`PATH`, so a bare `paperless-mcp` usually fails to resolve — paste what
+`command -v` reported above.
 
 The last two `env` entries are the safety switches, spelled out here so they are
 easy to find: `PAPERLESS_MCP_READONLY=true` hides every write and delete tool,
