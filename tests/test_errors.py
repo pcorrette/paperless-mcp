@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ import httpx
 import pytest
 from pypaperless.exceptions import (
     DeletionError,
+    InitializationError,
     ItemNotFoundError,
     NotFoundError,
     PaperlessConnectionError,
@@ -86,6 +88,27 @@ def test_a_connection_error_names_the_reason_at_its_root(root: BaseException, re
     assert translated is not None
     assert translated["error"] == "connection_error"
     assert translated["cause"] == f"PaperlessConnectionError ({reason})"
+
+
+def test_a_rejected_token_is_not_quoted() -> None:
+    """The HTTP library quotes the header it rejects, for example for a line break."""
+    rejected = httpx.LocalProtocolError("Illegal header value b'Token SECRET'")
+
+    translated = translate_error(_caused(PaperlessConnectionError(), rejected))
+
+    assert translated is not None
+    assert translated["cause"] == "PaperlessConnectionError (LocalProtocolError)"
+
+
+def test_an_answer_that_is_not_json_says_so() -> None:
+    """The JSON parser raises its error while handling a StopIteration."""
+    with pytest.raises(json.JSONDecodeError) as caught:
+        json.loads("<html>")
+
+    translated = translate_error(_caused(InitializationError(), caught.value))
+
+    assert translated is not None
+    assert "JSONDecodeError: Expecting value" in translated["cause"]
 
 
 async def test_an_unexpected_response_is_not_blamed_on_the_arguments() -> None:

@@ -184,10 +184,16 @@ def _describe(exc: BaseException) -> str:
     root: BaseException = exc
     # httpcore chains the socket error only implicitly. A group holds one error for each
     # address of the host; its text says nothing, so stop at the error above it.
-    while (below := root.__cause__ or root.__context__) and not isinstance(
-        below, BaseExceptionGroup
+    # A ValueError is invalid JSON; below it are only the parser's own internals.
+    while (
+        not isinstance(root, ValueError)
+        and (below := root.__cause__ or root.__context__)
+        and not isinstance(below, BaseExceptionGroup)
     ):
         root = below
+    # Its text quotes the rejected header, and that can be the API token.
+    if type(root).__name__ == "LocalProtocolError":
+        return f"{message} (LocalProtocolError)"
     # Only the first line: httpx adds a link to MDN. No query: it holds search terms.
     reason = re.sub(r"\?[^\s'\"]*", "", str(root).partition("\n")[0])
     return f"{message} ({type(root).__name__}: {reason})"
