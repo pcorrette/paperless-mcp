@@ -3,10 +3,10 @@
 An MCP client such as Claude Desktop launches this server as a subprocess and
 treats a failed startup as "server disconnected" — the user then sees no tools
 at all and no explanation. Paperless-ngx being briefly unreachable (laptop on
-the wrong network, container still booting) must therefore never abort the
-handshake. :class:`PaperlessConnection` connects eagerly for a useful log line,
-but tolerates failure and retries on the next tool call; until it succeeds the
-tools return a structured ``connection_error`` result the model can relay.
+the wrong network, container still booting) must therefore never abort or delay
+the handshake. :class:`PaperlessConnection` connects on the first tool call and
+retries on the next one; until it succeeds the tools return a structured
+``connection_error`` result the model can relay.
 """
 
 from __future__ import annotations
@@ -90,7 +90,7 @@ class PaperlessConnection:
         self._health_expires_at = 0.0
 
     async def __aenter__(self) -> Self:
-        """Open the connection and probe Paperless once, tolerating failure."""
+        """Create the clients without contacting Paperless."""
         await self.open()
         return self
 
@@ -99,7 +99,7 @@ class PaperlessConnection:
         await self.close()
 
     async def open(self) -> None:
-        """Create the HTTP pool and attempt an initial handshake with Paperless.
+        """Create the HTTP pool and the client; :meth:`client` connects on first use.
 
         Raises:
             RuntimeError: When the connection is already open. Overwriting the
@@ -120,22 +120,6 @@ class PaperlessConnection:
             client=self._http,
         )
         self._http.event_hooks = {"request": [_stay_on(httpx.URL(self._client.base_url))]}
-        try:
-            await self._client.initialize()
-        except PaperlessError as exc:
-            log.warning(
-                "Could not reach Paperless-ngx at %s yet (%s: %s). Tools will retry on first use.",
-                self._settings.paperless_url,
-                type(exc).__name__,
-                exc,
-            )
-        else:
-            log.info(
-                "Connected to Paperless-ngx %s (REST API v%s) at %s",
-                self._client.host_version,
-                self._client.host_api_version,
-                self._client.base_url,
-            )
 
     async def close(self) -> None:
         """Release the Paperless client and the underlying HTTP pool.
@@ -171,9 +155,10 @@ class PaperlessConnection:
             if not client.is_initialized:
                 await client.initialize()
                 log.info(
-                    "Connected to Paperless-ngx %s (REST API v%s)",
+                    "Connected to Paperless-ngx %s (REST API v%s) at %s",
                     client.host_version,
                     client.host_api_version,
+                    client.base_url,
                 )
         return client
 

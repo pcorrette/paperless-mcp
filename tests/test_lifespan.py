@@ -144,8 +144,14 @@ async def test_opening_twice_is_refused_rather_than_leaking(fake_client_class: A
     assert len(fake_client_class.instances) == 1
 
 
-async def test_connection_retries_after_a_failed_startup(fake_client_class: Any) -> None:
-    """A Paperless that is down at launch must not kill the MCP session."""
+async def test_opening_does_not_contact_paperless(fake_client_class: Any) -> None:
+    """A slow or unreachable Paperless must not delay the start of the server."""
+    async with PaperlessConnection(make_settings()):
+        assert fake_client_class.instances[-1].initialize_calls == 0
+
+
+async def test_connection_retries_after_a_failed_first_use(fake_client_class: Any) -> None:
+    """A Paperless that is down at the first call must not kill the MCP session."""
     connection = PaperlessConnection(make_settings())
     with patch.object(
         _FakePaperlessClient,
@@ -153,8 +159,10 @@ async def test_connection_retries_after_a_failed_startup(fake_client_class: Any)
         autospec=True,
         side_effect=_fail_once(),
     ):
-        await connection.open()  # must not raise
+        await connection.open()
         try:
+            with pytest.raises(PaperlessConnectionError):
+                await connection.client()
             client = await connection.client()
         finally:
             await connection.close()

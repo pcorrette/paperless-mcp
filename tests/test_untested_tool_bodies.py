@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 import pytest
 
 from tests.conftest import PaperlessStub, build_mcp, call_tool, make_client, make_settings
@@ -152,6 +153,28 @@ async def test_find_similar_documents_asks_paperless_to_compare(stub: PaperlessS
 
     assert result["reference"] == _DOC_ID
     assert stub.requests[-1].params["more_like_id"] == str(_DOC_ID)
+
+
+@pytest.mark.parametrize(
+    ("body", "error"),
+    [("Invalid more_like_id", "not_found"), ("Insufficient permissions.", "forbidden")],
+)
+async def test_find_similar_documents_tells_missing_from_forbidden(
+    stub: PaperlessStub, monkeypatch: pytest.MonkeyPatch, body: str, error: str
+) -> None:
+    """Paperless answers both with HTTP 403 and differs only in the text."""
+    answer = stub.handle
+
+    def refuse(request: httpx.Request) -> httpx.Response:
+        if "more_like_id" in request.url.params:
+            return httpx.Response(403, text=body)
+        return answer(request)
+
+    monkeypatch.setattr(stub, "handle", refuse)
+
+    result = await call_tool(_server(stub), "find_similar_documents", document_id=999)
+
+    assert result["error"] == error
 
 
 async def test_acknowledge_tasks_reports_the_server_count(stub: PaperlessStub) -> None:

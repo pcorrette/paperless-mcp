@@ -10,9 +10,11 @@ from collections.abc import Mapping
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from pydantic import ValidationError
 from pypaperless import PaperlessClient
 from pypaperless.const import EndpointPath
 from pypaperless.exceptions import BulkEditError
+from pypaperless.models.custom_fields import CustomFieldExtraData
 from pypaperless.models.types import MatchingAlgorithm
 
 from ..client import ToolContext, get_client, invalidate_names
@@ -417,6 +419,20 @@ async def list_custom_fields(
     )
 
 
+def _check_extra_data(extra_data: dict[str, Any] | None) -> None:
+    """Refuse a malformed ``extra_data``, the one argument whose schema is open.
+
+    Raises:
+        ToolInputError: When Paperless' model of the field does not accept it.
+    """
+    if extra_data is None:
+        return
+    try:
+        CustomFieldExtraData.model_validate(extra_data)
+    except ValidationError as exc:
+        raise ToolInputError(f"extra_data is malformed: {exc}") from exc
+
+
 async def create_custom_field(
     ctx: ToolContext,
     name: str,
@@ -429,6 +445,7 @@ async def create_custom_field(
     for ``monetary`` you may pass ``{"default_currency": "EUR"}``. ``data_type``
     cannot be changed once the field exists.
     """
+    _check_extra_data(extra_data)
     field_type = CUSTOM_FIELD_TYPES[data_type]
     return await create_resource(
         ctx, CUSTOM_FIELDS, name=name, data_type=field_type, extra_data=extra_data
@@ -442,6 +459,7 @@ async def update_custom_field(
     extra_data: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Update a custom field definition. ``data_type`` cannot be changed."""
+    _check_extra_data(extra_data)
     return await update_resource(
         ctx, CUSTOM_FIELDS, custom_field_id, {"name": name, "extra_data": extra_data}
     )
