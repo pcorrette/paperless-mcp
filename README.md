@@ -100,10 +100,10 @@ the caller, not a human clicking through a UI:
   | Code | Means |
   |---|---|
   | `invalid_argument` | An argument was rejected before anything was written — a bad name, an impossible page selection, a malformed query. |
-  | `not_found` | Paperless has no such object (HTTP 404), including one that was already deleted. |
+  | `not_found` | Paperless has no such object (HTTP 404), including one that was already deleted, or no such document to compare with. |
   | `forbidden` | The Paperless user may not touch this resource. |
   | `auth_failed` | Paperless rejected the API token. |
-  | `connection_error` | The server was unreachable, or the connection could not be initialized. |
+  | `connection_error` | The server was unreachable, or the connection could not be initialized; `cause` names the reason, such as a DNS or certificate error. |
   | `timeout` | Paperless did not answer within `PAPERLESS_MCP_TIMEOUT`. |
   | `missing_field` | A required field was not supplied when creating something. |
   | `draft_invalid` | Paperless refused the new object. |
@@ -113,7 +113,7 @@ the caller, not a human clicking through a UI:
   | `email_failed` | Paperless rejected the email request. |
   | `unsupported` | The operation does not exist on this Paperless, or the resource cannot be created through the API. |
   | `paperless_error` | Paperless answered with an error payload of its own; `cause` carries its message. |
-  | `upstream_error` | Paperless answered with something unexpected: a non-JSON body, invalid JSON, or an unhandled status. |
+  | `upstream_error` | Paperless answered with something unexpected: a non-JSON body, invalid JSON, data in an unexpected format, or an unhandled status. |
   | `file_too_large` | The file exceeds `PAPERLESS_MCP_MAX_FILE_BYTES`; the result also reports `size_bytes` and `max_bytes`. |
   | `unsupported_media_type` | Paperless answered a thumbnail request with something that is not an image. |
   | `unsupported_filter_rule` | A saved view filters on rule types this server cannot translate, so running it would return more documents than the view selects. |

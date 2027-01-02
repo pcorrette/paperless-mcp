@@ -9,7 +9,7 @@ from typing import Any, Final
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.utilities.types import Image
-from pypaperless.exceptions import PaperlessError
+from pypaperless.exceptions import ForbiddenError, ItemNotFoundError, PaperlessError
 
 from ..client import ToolContext, get_client, get_names, get_settings
 from ..config import Settings
@@ -416,16 +416,22 @@ async def find_similar_documents(
     index to be built. ``fields`` works as it does on ``search_documents``:
     ``compact`` by default, ``full`` for every field a document carries.
     """
-    return await named_page(
-        ctx,
-        "documents",
-        lambda paperless: paperless.documents,
-        DOCUMENT_PROJECTIONS[fields],
-        filters={"more_like_id": document_id, "truncate_content": "true"},
-        offset=offset,
-        limit=limit,
-        reference=document_id,
-    )
+    try:
+        return await named_page(
+            ctx,
+            "documents",
+            lambda paperless: paperless.documents,
+            DOCUMENT_PROJECTIONS[fields],
+            filters={"more_like_id": document_id, "truncate_content": "true"},
+            offset=offset,
+            limit=limit,
+            reference=document_id,
+        )
+    except ForbiddenError as exc:
+        # Paperless answers 403 for a missing document too; only the text differs.
+        if "Invalid more_like_id" in exc.args[0].text:
+            raise ItemNotFoundError(f"Document {document_id} does not exist.") from exc
+        raise
 
 
 async def download_document(

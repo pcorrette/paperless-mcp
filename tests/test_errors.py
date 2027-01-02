@@ -12,8 +12,10 @@ from pypaperless.exceptions import (
     DeletionError,
     ItemNotFoundError,
     NotFoundError,
+    PaperlessConnectionError,
     PaperlessTimeoutError,
 )
+from pypaperless.models import Tag
 
 from paperless_mcp.tools._errors import (
     _ERROR_MAP,
@@ -22,6 +24,11 @@ from paperless_mcp.tools._errors import (
     safe_tool,
     translate_error,
 )
+
+
+def _caused(exc: BaseException, cause: BaseException) -> BaseException:
+    exc.__cause__ = cause
+    return exc
 
 
 def test_translate_error_prefers_the_most_specific_match() -> None:
@@ -54,6 +61,40 @@ def test_tool_result_error_is_not_swallowed_by_the_error_map() -> None:
         "error": "boom",
         "detail": "Detail.",
     }
+
+
+@pytest.mark.parametrize(
+    ("root", "reason"),
+    [
+        (OSError("Name not known"), "OSError: Name not known"),
+        (
+            _caused(OSError("All attempts failed"), ExceptionGroup("several", [OSError("one")])),
+            "OSError: All attempts failed",
+        ),
+        (
+            httpx.ConnectError("No answer from 'http://test/api/?query=rent'\nSee https://docs"),
+            "ConnectError: No answer from 'http://test/api/'",
+        ),
+    ],
+)
+def test_a_connection_error_names_the_reason_at_its_root(root: BaseException, reason: str) -> None:
+    """pypaperless raises it without a text, so every reason would read the same."""
+    exc = _caused(PaperlessConnectionError(), _caused(httpx.ConnectError("failed"), root))
+
+    translated = translate_error(exc)
+
+    assert translated is not None
+    assert translated["error"] == "connection_error"
+    assert translated["cause"] == f"PaperlessConnectionError ({reason})"
+
+
+async def test_an_unexpected_response_is_not_blamed_on_the_arguments() -> None:
+    @safe_tool
+    async def tool() -> dict[str, Any]:
+        Tag.model_validate({"id": "not a number"})
+        return {}
+
+    assert (await tool())["error"] == "upstream_error"
 
 
 async def test_safe_tool_translates_known_exception() -> None:

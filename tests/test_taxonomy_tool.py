@@ -455,3 +455,22 @@ async def test_creating_a_tag_invalidates_the_name_snapshot() -> None:
 
     assert [tag["name"] for tag in again["tags"]] == ["tag1", "Electricity", "Sub"]
     assert again["tags"][2]["parent_name"] == "Electricity"
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("create_custom_field", {"name": "State", "data_type": "select"}),
+        ("update_custom_field", {"custom_field_id": 1}),
+    ],
+)
+async def test_a_malformed_extra_data_is_the_callers_mistake(
+    tool: str, arguments: dict[str, Any]
+) -> None:
+    stub = PaperlessStub()
+    mcp = build_mcp(make_settings(), make_client(stub))
+
+    result = await call_tool(mcp, tool, extra_data={"select_options": "Open"}, **arguments)
+
+    assert result["error"] == "invalid_argument"
+    assert stub.requests == []

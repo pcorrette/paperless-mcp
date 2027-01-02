@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from typing import Any, cast
@@ -112,7 +113,8 @@ _ERROR_MAP: tuple[tuple[type[BaseException], str, str], ...] = (
     (DispatchError, "unsupported", "pypaperless cannot route this operation to a service."),
     (InitializationError, "connection_error", "Could not initialize the Paperless connection."),
     (ResponseError, "upstream_error", "Paperless returned an unexpected response."),
-    (ValidationError, "invalid_argument", "The supplied values are not what Paperless expects."),
+    # Arguments are checked before they reach a model, so this is a response.
+    (ValidationError, "upstream_error", "Paperless returned data in an unexpected format."),
     # Catch-all for anything pypaperless raises that is not enumerated above.
     (PaperlessError, "paperless_error", "The Paperless client reported an error."),
 )
@@ -170,6 +172,27 @@ def translate_error(exc: BaseException) -> dict[str, Any] | None:
     return _mapped(exc)
 
 
+def _describe(exc: BaseException) -> str:
+    """Return the message of *exc*, for a connection error with the reason at its root.
+
+    pypaperless raises those without a text, so a DNS, a certificate and a
+    refused-connection error would read the same.
+    """
+    message = str(exc) or type(exc).__name__
+    if not isinstance(exc, InitializationError) or exc.__cause__ is None:
+        return message
+    root: BaseException = exc
+    # httpcore chains the socket error only implicitly. A group holds one error for each
+    # address of the host; its text says nothing, so stop at the error above it.
+    while (below := root.__cause__ or root.__context__) and not isinstance(
+        below, BaseExceptionGroup
+    ):
+        root = below
+    # Only the first line: httpx adds a link to MDN. No query: it holds search terms.
+    reason = re.sub(r"\?[^\s'\"]*", "", str(root).partition("\n")[0])
+    return f"{message} ({type(root).__name__}: {reason})"
+
+
 def _mapped(exc: BaseException) -> dict[str, Any] | None:
     """Look *exc* up in the ordered table."""
     for exc_type, code, message in _ERROR_MAP:
@@ -177,7 +200,7 @@ def _mapped(exc: BaseException) -> dict[str, Any] | None:
             return {
                 "error": code,
                 "detail": message,
-                "cause": str(exc) or type(exc).__name__,
+                "cause": _describe(exc),
             }
     return None
 
