@@ -7,6 +7,8 @@ name: Testing
 # yamllint disable-line rule:truthy
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -14,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  COVERAGE_PYTHON: "3.14"
+  DEFAULT_PYTHON: "3.14"
 
 jobs:
   pytest:
@@ -26,14 +28,14 @@ jobs:
         python: ["3.13", "3.14"]
     steps:
       - name: ⤵️ Check out code from GitHub
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 🏗 Set up Python ${{ matrix.python }}
         id: python
-        uses: actions/setup-python@v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - name: 🏗 Set up uv
-        uses: astral-sh/setup-uv@v9.0.0
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
@@ -41,13 +43,6 @@ jobs:
         run: uv sync --group dev
       - name: 🚀 Run pytest
         run: uv run pytest -v
-      - name: 🚀 Upload coverage report
-        if: matrix.python == env.COVERAGE_PYTHON
-        uses: codecov/codecov-action@v7.2.0
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage.xml
-          fail_ci_if_error: false
 
   # The lock file is what we install, so the job above decides. This one warns
   # early when a new release of a dependency breaks the server.
@@ -56,10 +51,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: ⤵️ Check out code from GitHub
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 🏗 Set up uv
-        uses: astral-sh/setup-uv@v9.0.0
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
       - name: 🏗 Install the newest allowed dependencies
-        run: uv sync --upgrade --group dev --python "$COVERAGE_PYTHON"
+        run: uv sync --upgrade --group dev --python "$DEFAULT_PYTHON"
       - name: 🚀 Run pytest
         run: uv run --no-sync pytest -q

@@ -58,10 +58,8 @@ dependencies = [
 paperless-mcp = "paperless_mcp.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/tb1337/paperless-mcp"
-"Source Code" = "https://github.com/tb1337/paperless-mcp"
-"Bug Reports" = "https://github.com/tb1337/paperless-mcp/issues"
-Coverage = "https://codecov.io/gh/tb1337/paperless-mcp"
+Homepage = "https://github.com/pcorrette/paperless-mcp"
+"Source Code" = "https://github.com/pcorrette/paperless-mcp"
 
 [dependency-groups]
 dev = [

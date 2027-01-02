@@ -229,7 +229,7 @@ command/args/env triple.
 For hacking on the server, or to run something newer than the last release:
 
 ```bash
-git clone https://github.com/tb1337/paperless-mcp.git
+git clone https://github.com/pcorrette/paperless-mcp
 cd paperless-mcp
 uv sync
 uv run paperless-mcp --help
@@ -285,18 +285,19 @@ lockfile, then restart the client.
 
 ## Configuration
 
-Every setting has an environment variable and a command-line flag; the flag
-wins. A dotenv file is read only when you name it with `--env-file`, and
-it never overwrites variables the MCP client already set.
+Every setting has an environment variable and most have a command-line flag; the
+flag wins. Set the two tokens only as variables: arguments are visible to other
+users in the process list. A dotenv file is read only when you name it with
+`--env-file`, and it never overwrites variables the MCP client already set.
 
 | Variable | Flag | Default | Purpose |
 |---|---|---|---|
 | `PAPERLESS_URL` | `--url` | — (required) | Base URL of your Paperless-ngx instance |
-| `PAPERLESS_TOKEN` | `--token` | — (required) | Paperless-ngx API token |
+| `PAPERLESS_TOKEN` | — | — (required) | Paperless-ngx API token |
 | `PAPERLESS_MCP_TRANSPORT` | `--transport` / `--stdio` / `--http` | `stdio` | `stdio` or `http` |
 | `PAPERLESS_MCP_HOST` | `--host` | `127.0.0.1` | Bind address (http only) |
 | `PAPERLESS_MCP_PORT` | `--port` | `8000` | Bind port (http only) |
-| `PAPERLESS_MCP_AUTH_TOKEN` | `--auth-token` | _empty_ | Bearer token for `/mcp`; the http transport does not start without it |
+| `PAPERLESS_MCP_AUTH_TOKEN` | — | _empty_ | Bearer token for `/mcp`; the http transport does not start without it |
 | `PAPERLESS_MCP_READONLY` | `--readonly` / `--no-readonly` | `true` | If true: hide every write/delete tool |
 | `PAPERLESS_MCP_ENABLE_DELETE` | `--enable-delete` | `false` | If true: expose delete tools |
 | `PAPERLESS_MCP_MAX_FILE_BYTES` | `--max-file-bytes` | `1000000` | Cap for file/thumbnail payloads |
@@ -602,7 +603,7 @@ running elsewhere — from inside the container the host is `172.17.0.1`.
 
 ```bash
 script/bootstrap             # uv sync --group dev
-uv run pytest                # suite + coverage (gate: 80 %)
+uv run pytest                # suite + coverage (gate: 99 %)
 uv run ruff check --fix .    # lint
 uv run ruff format .         # format
 uv run mypy                  # strict, on the paperless_mcp package

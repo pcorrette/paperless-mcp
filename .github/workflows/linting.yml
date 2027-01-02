@@ -7,6 +7,8 @@ name: Linting
 # yamllint disable-line rule:truthy
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -23,17 +25,18 @@ jobs:
     env:
       # Run explicitly in the step above (for GitHub annotations) or in their own
       # workflow. Guarded below, so a hook rename cannot silently un-skip them.
-      SKIP: mypy,pytest,ruff-check,ruff-format
+      # no-commit-to-branch is for local commits and would fail every run on main.
+      SKIP: mypy,no-commit-to-branch,pytest,ruff-check,ruff-format
     steps:
       - name: ⤵️ Check out code from GitHub
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 🏗 Set up Python ${{ env.DEFAULT_PYTHON }}
         id: python
-        uses: actions/setup-python@v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.DEFAULT_PYTHON }}
       - name: 🏗 Set up uv
-        uses: astral-sh/setup-uv@v9.0.0
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
