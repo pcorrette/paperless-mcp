@@ -29,6 +29,9 @@ from paperless_mcp.tools._arguments import (
 )
 from tests.conftest import literal_values
 
+#: Paperless 3.3 added it, pypaperless 6.0.0 does not know it. Drop it from here once it does.
+_MISSING_IN_PYPAPERLESS = {"apply_ai_suggestions"}
+
 
 @pytest.mark.parametrize(
     ("alias", "enum"),
@@ -44,7 +47,8 @@ def test_the_published_values_are_the_library_values_minus_unknown(
     alias: Any, enum: type[Any]
 ) -> None:
     """A member added or removed upstream shows up here, not against a live server."""
-    assert literal_values(alias) == {member.value for member in enum} - {enum.UNKNOWN.value}
+    library = {member.value for member in enum} - {enum.UNKNOWN.value}
+    assert literal_values(alias) - _MISSING_IN_PYPAPERLESS == library
 
 
 def test_the_algorithm_names_cover_every_real_matching_algorithm() -> None:

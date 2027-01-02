@@ -16,8 +16,10 @@ Three properties of the storage format do the work here, all of them visible in
 - The three relations that can be filtered on "is unset" encode that in the
   rule's value instead of in a rule of its own: ``None`` means *is null*, the
   sentinel ``"-1"`` means *is not null*, anything else is an ID.
-- A boolean rule stores the string ``"true"`` or ``"false"``, which Paperless
-  itself sends as ``1`` / ``0``.
+- A boolean rule stores the string ``"true"`` or ``"false"``. The web UI sends it
+  as ``1`` / ``0``, but ``is_in_inbox`` accepts only ``true`` / ``false`` and
+  ignores anything else, so every boolean goes out as a ``bool``, which httpx
+  spells that way.
 
 Unlike that function, the two deprecated text rules keep their own parameters
 (``title__icontains``, ``title_content``) instead of being upgraded to the
@@ -58,7 +60,7 @@ class _Rule:
         isnull_param: The companion parameter carrying the "is (not) set"
             variants, for the three relations that have one.
         boolean: Whether the stored value is a ``"true"`` / ``"false"`` string
-            that Paperless expects as ``1`` / ``0``.
+            to send as a ``bool``.
     """
 
     param: str
@@ -121,6 +123,7 @@ _RULES: dict[int, _Rule] = {
     47: _Rule("mime_type"),
     48: _Rule("title_search"),
     49: _Rule("text"),
+    50: _Rule("has_duplicates", boolean=True),
 }
 
 
@@ -170,9 +173,9 @@ def translate_filter_rules(rules: Iterable[Any]) -> ViewQuery:
 def _apply(filters: dict[str, Any], spec: _Rule, value: str | None) -> None:
     """Merge one rule's value into the query parameters being built."""
     if spec.isnull_param is not None and (value is None or value == _NOT_NULL):
-        filters[spec.isnull_param] = 1 if value is None else 0
+        filters[spec.isnull_param] = value is None
     elif spec.boolean:
-        filters[spec.param] = 1 if value in ("true", "1") else 0
+        filters[spec.param] = value in ("true", "1")
     elif value is None:
         # Every remaining rule needs a value to filter on, and Paperless' own UI
         # omits the parameter rather than sending an empty one — so a view with

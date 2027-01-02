@@ -133,6 +133,7 @@ type TaskTypeName = Literal[
     "reprocess_document",
     "build_share_link",
     "bulk_delete",
+    "apply_ai_suggestions",
 ]
 
 #: One ``custom_field_query``: an expression list — an atom ``[field, operator,
