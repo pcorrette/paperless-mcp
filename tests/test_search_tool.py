@@ -47,14 +47,12 @@ async def test_search_everywhere_always_reports_every_category(make_paperless: A
     assert result["truncated"] is False
 
 
-async def test_search_everywhere_formats_hits_and_resolves_names(make_paperless: Any) -> None:
-    paperless = make_paperless()
-    paperless.tags.filter_results = [SimpleNamespace(id=7, name="Invoice")]
-    _with_search(
-        paperless,
+async def test_search_everywhere_formats_hits(make_paperless: Any) -> None:
+    paperless = _with_search(
+        make_paperless(),
         _result(
             total=1,
-            documents=[document(1, title=f"Doc {1}", tags=[7])],
+            documents=[document(1, title="Doc 1", tags=[7])],
             tags=[SimpleNamespace(id=7, name="Invoice")],
         ),
     )
@@ -63,8 +61,8 @@ async def test_search_everywhere_formats_hits_and_resolves_names(make_paperless:
     result = await call_tool(mcp, "search_everywhere", query="invoice")
 
     assert result["total"] == 1
-    assert result["documents"][0]["id"] == 1
-    assert result["documents"][0]["tag_names"] == ["Invoice"]
+    assert result["documents"][0].keys() == {"id", "title", "created"}
+    assert result["documents"][0]["title"] == "Doc 1"
     assert result["tags"][0]["name"] == "Invoice"
 
 

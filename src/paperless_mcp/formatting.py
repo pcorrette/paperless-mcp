@@ -181,6 +181,15 @@ def format_document_summary(doc: Document, names: NameMap = EMPTY_NAMES) -> dict
     return summary
 
 
+def format_document_hit(doc: Document, names: NameMap = EMPTY_NAMES) -> dict[str, Any]:
+    """Project a global-search hit, of which Paperless 3.6 sends nothing else.
+
+    Any further key would read as "has no tags" when it only was not sent.
+    """
+    full = format_document(doc, names)
+    return {key: full[key] for key in ("id", "title", "created")}
+
+
 def format_custom_field_value(value: Any) -> dict[str, Any]:
     """Project one custom field value attached to a document.
 
