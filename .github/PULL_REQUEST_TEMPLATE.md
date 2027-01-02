@@ -45,7 +45,7 @@
 
 - [ ] I understand the code I am submitting and can explain how it works.
 - [ ] AI and agentic coding tools are very welcome here. If I used one, I have read and reviewed its entire output myself and take responsibility for it.
-- [ ] `uv run pytest -x -q` passes locally and coverage stays at 80 % or above.
+- [ ] `uv run pytest -x -q` passes locally and coverage stays at 99 % or above.
 - [ ] `prek run --all-files` passes (ruff, mypy, codespell, yamllint).
 - [ ] Tests have been added or updated for the changed behavior.
 - [ ] (OPTIONAL) New or changed tools are registered in `src/paperless_mcp/tools/__init__.py` and covered by `tests/test_tool_registration.py`.

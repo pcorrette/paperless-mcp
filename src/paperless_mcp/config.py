@@ -250,8 +250,7 @@ _URL_HINT: Final = (
     "Example: PAPERLESS_URL=https://paperless.example.com"
 )
 _CREDENTIAL_HINT: Final = (
-    "PAPERLESS_TOKEN is required (or pass --token). "
-    "Create one in Paperless-ngx under Settings -> API tokens."
+    "PAPERLESS_TOKEN is required. Create one in Paperless-ngx under Settings -> API tokens."
 )
 
 

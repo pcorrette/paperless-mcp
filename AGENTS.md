@@ -71,7 +71,7 @@ service that does cover the endpoint loses the model parsing, the caches and the
 ## Dev Commands
 
 - `script/bootstrap` — install deps (`uv sync --group dev`); idempotent, safe to rerun
-- `uv run pytest` — full suite + coverage (gate: 80 %)
+- `uv run pytest` — full suite + coverage (gate: 99 %)
 - `uv run pytest -x -q` — fast loop
 - `uv run mypy` — static type check (strict, on the `paperless_mcp` package)
 - `uv run ruff check --fix .` — lint
@@ -87,7 +87,7 @@ installs the prek hooks.
 
 ## Testing instructions
 
-1. `uv run pytest -x -q` — always required, all green, coverage ≥ 80 %.
+1. `uv run pytest -x -q` — always required, all green, coverage ≥ 99 %.
 2. Try the change against a live Paperless-ngx instance — **only** when it could affect live API
    interaction: a new or changed tool, or edits to `client.py`, `config.py` or `formatting.py`.
    There is no smoketest suite; call the tool from `run/debug.py`, which drives the real server

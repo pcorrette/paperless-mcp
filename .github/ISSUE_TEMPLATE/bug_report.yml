@@ -74,8 +74,7 @@ body:
     attributes:
       label: Installation Method
       options:
-        - uvx
-        - pip / uv pip
+        - script/install
         - Docker
         - Local checkout
         - Other

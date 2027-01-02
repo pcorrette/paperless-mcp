@@ -6,6 +6,8 @@ name: Image
 # yamllint disable-line rule:truthy
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: ⤵️ Check out code from GitHub
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 🏗 Build
         run: docker build --build-arg VERSION=0.0.1 -t paperless-mcp:ci .
       - name: 🚀 Test the container

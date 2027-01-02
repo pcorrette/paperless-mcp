@@ -57,12 +57,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Shorthand for --transport http.",
     )
     parser.add_argument("--url", dest="paperless_url", help="Paperless-ngx base URL.")
-    parser.add_argument("--token", dest="paperless_token", help="Paperless-ngx API token.")
+    parser.add_argument(
+        "--token",
+        dest="paperless_token",
+        help="Paperless-ngx API token. Visible in the process list; better set PAPERLESS_TOKEN.",
+    )
     parser.add_argument("--host", help="Bind address for --transport http.")
     parser.add_argument("--port", type=int, help="Bind port for --transport http.")
     parser.add_argument(
         "--auth-token",
-        help="Bearer token clients must present on the HTTP endpoint.",
+        help="Bearer token clients must present on the HTTP endpoint. "
+        "Visible in the process list; better set PAPERLESS_MCP_AUTH_TOKEN.",
     )
     parser.add_argument(
         "--readonly",
