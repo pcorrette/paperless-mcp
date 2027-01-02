@@ -82,8 +82,6 @@ async def search_everywhere(
         raise ToolInputError(f"limit must be between 1 and {_SERVER_LIMIT}, got {limit}")
 
     paperless = await get_client(ctx)
-    # Before the search, not after: the same call primes the custom-field
-    # cache that enriches the Document hits while they are being parsed.
     names = await get_names(ctx)
     # Omitted rather than sent as false, so the server applies its own
     # default instead of parsing a string that is truthy in the wrong hands.

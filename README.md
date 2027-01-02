@@ -386,7 +386,8 @@ Notes on semantics:
   document types, storage paths, custom fields and saved views, so a name
   becomes an ID without paging three `list_*` tools. It cannot filter, sort or
   page, and Paperless returns at most 3 hits per category: `truncated_categories`
-  names the ones that may have more, and `search_documents` finds all documents. Users, groups, mail rules and workflows are left out on purpose; they
+  names the ones that may have more, and `search_documents` finds all documents.
+  Document hits carry only their ID, title and date. Users, groups, mail rules and workflows are left out on purpose; they
   are admin-tier resources this server does not carry.
 - `search_autocomplete` completes a partial word against the full-text index.
   It answers with vocabulary that actually occurs in the scans — whether an
