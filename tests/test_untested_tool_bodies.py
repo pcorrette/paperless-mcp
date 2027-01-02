@@ -229,3 +229,17 @@ async def test_search_everywhere_reports_custom_fields_too(stub: PaperlessStub) 
     result = await call_tool(_server(stub), "search_everywhere", query="Fällig")
 
     assert [field["name"] for field in result["custom_fields"]] == ["Fällig"]
+
+
+async def test_search_everywhere_claims_nothing_paperless_did_not_send(
+    stub: PaperlessStub,
+) -> None:
+    """Since 3.6 a document hit is only id, title and date; empty tags would be a false answer."""
+    stub.routes[("GET", "/api/search/")] = {
+        "total": 1,
+        "documents": [{"id": 5, "title": "Rechnung", "created": "2026-12-31"}],
+    }
+
+    result = await call_tool(_server(stub), "search_everywhere", query="Rechnung")
+
+    assert result["documents"] == [{"id": 5, "title": "Rechnung", "created": "2026-12-31"}]

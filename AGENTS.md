@@ -203,8 +203,8 @@ breaking change: say so in the PR title.
 
   The cost lands hardest on the largest results, which are exactly the ones nobody re-measures.
   A new list-shaped tool that returns documents takes `fields` and goes through
-  `DOCUMENT_PROJECTIONS`; `search_everywhere` is the one exception and summarizes unconditionally,
-  because it spends its window across seven categories to hand back an ID.
+  `DOCUMENT_PROJECTIONS`; `search_everywhere` is the one exception and reports only ID, title and date,
+  because Paperless 3.6 sends nothing else for a document there.
 - **IDs come with names.** A relation is reported as the raw ID *plus* a `<field>_name` resolved
   through the `NameMap` a tool passes into the formatter. Await `get_names(ctx)` before fetching
   documents, never after: the same call fills pypaperless' custom-field cache, which enriches a

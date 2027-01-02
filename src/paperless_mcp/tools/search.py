@@ -10,7 +10,7 @@ from mcp.server.mcpserver import MCPServer
 from ..client import ToolContext, get_client, get_names
 from ..config import Settings
 from ..formatting import (
-    format_document_summary,
+    format_document_hit,
     format_saved_view,
 )
 from ..names import NameMap
@@ -28,12 +28,10 @@ from ._registry import read_tool, register_tools
 #: out: they are the admin-tier resources the tool surface does not carry, and
 #: none of them resolves to something a document filter accepts.
 #:
-#: Documents are always summarized and this tool takes no ``fields`` argument:
-#: it answers "what is this thing called in Paperless?" across seven categories at
-#: once, so a full projection would pay for a document's file names and owner
-#: seven categories deep to hand back an ID.
+#: Documents carry only id, title and date, and this tool takes no ``fields``
+#: argument: Paperless 3.6 sends nothing else for them here.
 _CATEGORIES: Final[tuple[tuple[str, Callable[[Any, NameMap], dict[str, Any]]], ...]] = (
-    ("documents", format_document_summary),
+    ("documents", format_document_hit),
     *((resource.key, FORMATTERS[resource.key]) for resource in RESOURCES),
     ("saved_views", format_saved_view),
 )
@@ -74,6 +72,9 @@ async def search_everywhere(
     there are: ``truncated_categories`` names the categories that may have
     more. Get the rest from ``search_documents`` or the ``list_*`` tools. Every
     category key is always present, empty when nothing matched.
+
+    Documents carry only their ID, title and date here. That says nothing about
+    their tags or correspondent: ask ``get_document`` for those.
     """
     if len(query.strip()) < _MIN_QUERY_CHARS:
         raise ToolInputError(f"query must have at least {_MIN_QUERY_CHARS} characters")
@@ -81,8 +82,6 @@ async def search_everywhere(
         raise ToolInputError(f"limit must be between 1 and {_SERVER_LIMIT}, got {limit}")
 
     paperless = await get_client(ctx)
-    # Before the search, not after: the same call primes the custom-field
-    # cache that enriches the Document hits while they are being parsed.
     names = await get_names(ctx)
     # Omitted rather than sent as false, so the server applies its own
     # default instead of parsing a string that is truthy in the wrong hands.
